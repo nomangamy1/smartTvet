@@ -13,9 +13,8 @@ urlpatterns = [
     path('api/students/', include('students.urls')),
     path('api/programmes/', include('programmes.urls')),
 
-    # Future modules (uncomment as built)
-    # path('api/competency/',  include('competency.urls')),
-    # path('api/attendance/',  include('attendance.urls')),
+    path('api/competency/',  include('competency.urls')),
+    path('api/attendance/',  include('attendance.urls')),
     # path('api/finance/',     include('finance.urls')),
     # path('api/assessment/',  include('assessment.urls')),
     # path('api/jobs/',        include('employment.urls')),

@@ -1,0 +1,477 @@
+import { useState, useEffect } from 'react';
+import DashboardLayout from '../components/DashboardLayout';
+import api from '../api';
+
+const navItems = [
+  { icon: '⬡', label: 'Overview',      path: '/dashboard/trainer' },
+  { icon: '📚', label: 'My Classes',    path: '/dashboard/trainer/classes' },
+  { icon: '✅', label: 'Attendance',    path: '/dashboard/trainer/attendance' },
+  { icon: '🏆', label: 'Competencies', path: '/dashboard/trainer/competencies' },
+  { icon: '📝', label: 'Assessments',  path: '/dashboard/trainer/assessments' },
+  { icon: '🧠', label: 'AI Insights',  path: '/dashboard/trainer/ai' },
+];
+
+const VIEWS = { SESSIONS: 'sessions', REGISTER: 'register', RISK: 'risk', NEW_SESSION: 'new_session' };
+
+const RISK_COLOR  = { LOW: '#00d4aa', MEDIUM: '#f59e0b', HIGH: '#f87171', CRITICAL: '#ef4444' };
+const RISK_BG     = { LOW: 'rgba(0,212,170,0.08)', MEDIUM: 'rgba(245,158,11,0.08)', HIGH: 'rgba(248,113,113,0.08)', CRITICAL: 'rgba(239,68,68,0.12)' };
+const STATUS_COLOR = { PRESENT: '#00d4aa', LATE: '#f59e0b', ABSENT: '#f87171', EXCUSED: '#3b82f6' };
+
+export default function AttendancePage() {
+  const [view, setView]           = useState(VIEWS.SESSIONS);
+  const [sessions, setSessions]   = useState([]);
+  const [riskList, setRiskList]   = useState([]);
+  const [riskSummary, setRiskSummary] = useState(null);
+  const [activeSession, setActiveSession] = useState(null);
+  const [roster, setRoster]       = useState(null);
+  const [loading, setLoading]     = useState(true);
+  const [saving, setSaving]       = useState(false);
+  const [markStatus, setMarkStatus] = useState({}); // { student_id: status }
+
+  useEffect(() => {
+    Promise.all([
+      api.get('/attendance/sessions/'),
+      api.get('/attendance/dropout-risk/'),
+      api.get('/attendance/dropout-risk/summary/'),
+    ]).then(([s, r, rs]) => {
+      setSessions(s.data);
+      setRiskList(r.data);
+      setRiskSummary(rs.data);
+    }).finally(() => setLoading(false));
+  }, []);
+
+  const openRegister = async (session) => {
+    setActiveSession(session);
+    setMarkStatus({});
+    const res = await api.get(`/attendance/sessions/${session.id}/roster/`);
+    setRoster(res.data);
+    // Pre-fill existing marks
+    const pre = {};
+    res.data.roster.forEach(s => { if (s.current_status) pre[s.student_id] = s.current_status; });
+    setMarkStatus(pre);
+    setView(VIEWS.REGISTER);
+  };
+
+  const submitAttendance = async () => {
+    if (!roster) return;
+    setSaving(true);
+    const records = roster.roster.map(s => ({
+      student_id: s.student_id,
+      status: markStatus[s.student_id] || 'ABSENT',
+    }));
+    try {
+      await api.post('/attendance/mark/', { session_id: activeSession.id, records });
+      // Refresh
+      const [s, r, rs] = await Promise.all([
+        api.get('/attendance/sessions/'),
+        api.get('/attendance/dropout-risk/'),
+        api.get('/attendance/dropout-risk/summary/'),
+      ]);
+      setSessions(s.data); setRiskList(r.data); setRiskSummary(rs.data);
+      setView(VIEWS.SESSIONS);
+    } catch { }
+    setSaving(false);
+  };
+
+  return (
+    <DashboardLayout navItems={navItems} title="Smart Attendance" subtitle="Class Register & AI Dropout Risk Engine">
+
+      {/* Tab bar */}
+      <div style={tabs}>
+        {[
+          { id: VIEWS.SESSIONS,    label: '📅 Sessions',       count: sessions.length },
+          { id: VIEWS.RISK,        label: '🧠 Dropout Risk',   count: riskList.filter(r => r.risk_level !== 'LOW').length },
+          { id: VIEWS.NEW_SESSION, label: '➕ New Session',    count: null },
+        ].map(t => (
+          <button key={t.id} onClick={() => setView(t.id)}
+            style={{ ...tabBtn, borderBottom: view === t.id ? '2px solid #3b82f6' : '2px solid transparent', color: view === t.id ? '#fff' : '#4a6080' }}>
+            {t.label}
+            {t.count != null && t.count > 0 && <span style={badge}>{t.count}</span>}
+          </button>
+        ))}
+      </div>
+
+      {loading ? <div style={centered}>Loading attendance data...</div> : (
+        <>
+          {view === VIEWS.SESSIONS    && <SessionsView sessions={sessions} onOpen={openRegister} />}
+          {view === VIEWS.REGISTER    && roster && (
+            <RegisterView
+              session={activeSession}
+              roster={roster}
+              markStatus={markStatus}
+              setMarkStatus={setMarkStatus}
+              onSubmit={submitAttendance}
+              onBack={() => setView(VIEWS.SESSIONS)}
+              saving={saving}
+            />
+          )}
+          {view === VIEWS.RISK        && <RiskView riskList={riskList} summary={riskSummary} />}
+          {view === VIEWS.NEW_SESSION && <NewSessionView onSuccess={s => { setSessions([s, ...sessions]); setView(VIEWS.SESSIONS); }} />}
+        </>
+      )}
+    </DashboardLayout>
+  );
+}
+
+// ── Sessions List ─────────────────────────────────────────────
+
+function SessionsView({ sessions, onOpen }) {
+  if (sessions.length === 0) return (
+    <div style={emptyState}>No sessions yet. Create one using "+ New Session".</div>
+  );
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {sessions.map(s => (
+        <div key={s.id} style={{ ...card, display: 'flex', alignItems: 'center', gap: 20, padding: '16px 20px' }}>
+          <div style={{ width: 48, height: 48, borderRadius: 10, background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.3rem', flexShrink: 0 }}>
+            {s.session_type === 'PRACTICAL' ? '🔧' : s.session_type === 'EXAM' ? '📝' : '📖'}
+          </div>
+          <div style={{ flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+              <span style={{ color: '#fff', fontWeight: 600, fontSize: '0.88rem' }}>{s.unit_code} — {s.topic || s.session_type_display}</span>
+              <span style={{ padding: '1px 7px', borderRadius: 4, fontSize: '0.6rem', background: 'rgba(59,130,246,0.15)', color: '#3b82f6', fontWeight: 600 }}>{s.session_type_display}</span>
+              {s.is_cancelled && <span style={{ padding: '1px 7px', borderRadius: 4, fontSize: '0.6rem', background: 'rgba(248,113,113,0.15)', color: '#f87171' }}>CANCELLED</span>}
+            </div>
+            <div style={{ fontSize: '0.72rem', color: '#4a6080' }}>
+              {new Date(s.date).toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short' })} &nbsp;·&nbsp;
+              {s.start_time?.slice(0,5)} – {s.end_time?.slice(0,5)} &nbsp;·&nbsp;
+              {s.venue || 'No venue'} &nbsp;·&nbsp;
+              <span style={{ color: s.attendance_count > 0 ? '#00d4aa' : '#2d4a6e' }}>{s.attendance_count} marked</span>
+            </div>
+          </div>
+          <button onClick={() => onOpen(s)}
+            style={{ padding: '8px 18px', background: 'rgba(59,130,246,0.15)', border: '1px solid rgba(59,130,246,0.3)', borderRadius: 8, color: '#3b82f6', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
+            {s.attendance_count > 0 ? '✏ Edit Register' : '✅ Mark Attendance'}
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Class Register ────────────────────────────────────────────
+
+function RegisterView({ session, roster, markStatus, setMarkStatus, onSubmit, onBack, saving }) {
+  const students = roster.roster;
+  const total = students.length;
+  const marked = Object.keys(markStatus).length;
+  const presentCount = Object.values(markStatus).filter(s => s === 'PRESENT').length;
+  const absentCount  = Object.values(markStatus).filter(s => s === 'ABSENT').length;
+
+  const markAll = (status) => {
+    const all = {};
+    students.forEach(s => { all[s.student_id] = status; });
+    setMarkStatus(all);
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
+        <button onClick={onBack} style={backBtn}>← Back</button>
+        <div>
+          <div style={{ color: '#fff', fontWeight: 600 }}>{session.unit_code} — {session.topic || session.session_type_display}</div>
+          <div style={{ fontSize: '0.72rem', color: '#4a6080' }}>
+            {new Date(session.date).toLocaleDateString('en-KE', { weekday: 'long', day: 'numeric', month: 'long' })} · {session.venue}
+          </div>
+        </div>
+      </div>
+
+      {/* Stats bar */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 20 }}>
+        {[
+          { label: 'Total',   val: total,        color: '#3b82f6' },
+          { label: 'Marked',  val: marked,       color: '#f59e0b' },
+          { label: 'Present', val: presentCount, color: '#00d4aa' },
+          { label: 'Absent',  val: absentCount,  color: '#f87171' },
+        ].map(s => (
+          <div key={s.label} style={{ ...card, padding: '14px 18px', textAlign: 'center' }}>
+            <div style={{ fontSize: '1.6rem', fontWeight: 800, color: s.color, fontFamily: "'Syne', sans-serif" }}>{s.val}</div>
+            <div style={{ fontSize: '0.65rem', color: '#4a6080', letterSpacing: '0.1em', textTransform: 'uppercase' }}>{s.label}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Quick mark all */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        <span style={{ fontSize: '0.72rem', color: '#4a6080', alignSelf: 'center' }}>Mark all:</span>
+        {['PRESENT','ABSENT','LATE','EXCUSED'].map(s => (
+          <button key={s} onClick={() => markAll(s)}
+            style={{ padding: '5px 14px', borderRadius: 6, border: `1px solid ${STATUS_COLOR[s]}40`, background: `${STATUS_COLOR[s]}10`, color: STATUS_COLOR[s], cursor: 'pointer', fontSize: '0.72rem', fontWeight: 600 }}>
+            {s}
+          </button>
+        ))}
+      </div>
+
+      {/* Student register */}
+      <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr style={{ background: 'rgba(255,255,255,0.02)' }}>
+              {['#', 'Student', 'Adm No.', 'Overall Att.', 'Risk', 'Status', ''].map(h => (
+                <th key={h} style={th}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {students.map((s, i) => {
+              const currentStatus = markStatus[s.student_id];
+              return (
+                <tr key={s.student_id} style={{ borderBottom: '1px solid #0a1020', background: currentStatus === 'ABSENT' ? 'rgba(248,113,113,0.03)' : 'none' }}>
+                  <td style={{ ...td, color: '#2d4a6e', fontSize: '0.72rem', width: 32 }}>{i + 1}</td>
+                  <td style={td}>
+                    <div style={{ color: '#fff', fontWeight: 500, fontSize: '0.82rem' }}>{s.full_name}</div>
+                    <div style={{ fontSize: '0.65rem', color: '#2d4a6e' }}>{s.phone}</div>
+                  </td>
+                  <td style={{ ...td, color: '#3b82f6', fontSize: '0.72rem' }}>{s.admission_number}</td>
+                  <td style={td}>
+                    {s.attendance_rate != null ? (
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <div style={{ width: 60, height: 4, background: '#111e30', borderRadius: 2 }}>
+                            <div style={{ height: '100%', width: `${s.attendance_rate}%`, background: s.attendance_rate >= 75 ? '#00d4aa' : '#f87171', borderRadius: 2 }} />
+                          </div>
+                          <span style={{ fontSize: '0.7rem', color: s.attendance_rate >= 75 ? '#00d4aa' : '#f87171' }}>{s.attendance_rate}%</span>
+                        </div>
+                      </div>
+                    ) : <span style={{ color: '#2d4a6e', fontSize: '0.72rem' }}>New</span>}
+                  </td>
+                  <td style={td}>
+                    {s.risk_level ? (
+                      <span style={{ padding: '2px 8px', borderRadius: 4, fontSize: '0.62rem', fontWeight: 700, background: RISK_BG[s.risk_level], color: RISK_COLOR[s.risk_level] }}>
+                        {s.risk_level}
+                      </span>
+                    ) : <span style={{ color: '#2d4a6e', fontSize: '0.7rem' }}>—</span>}
+                  </td>
+                  <td style={td}>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      {['PRESENT','LATE','ABSENT','EXCUSED'].map(st => (
+                        <button key={st} onClick={() => setMarkStatus(prev => ({ ...prev, [s.student_id]: st }))}
+                          style={{
+                            padding: '4px 8px', borderRadius: 5, border: '1px solid',
+                            borderColor: currentStatus === st ? STATUS_COLOR[st] : '#1e2d40',
+                            background: currentStatus === st ? `${STATUS_COLOR[st]}20` : 'none',
+                            color: currentStatus === st ? STATUS_COLOR[st] : '#2d4a6e',
+                            cursor: 'pointer', fontSize: '0.6rem', fontWeight: 700,
+                            transition: 'all 0.15s',
+                          }}>
+                          {st === 'PRESENT' ? '✓' : st === 'ABSENT' ? '✗' : st === 'LATE' ? '⏰' : 'E'}
+                        </button>
+                      ))}
+                    </div>
+                  </td>
+                  <td style={td}>
+                    {currentStatus && (
+                      <span style={{ fontSize: '0.65rem', color: STATUS_COLOR[currentStatus], fontWeight: 600 }}>{currentStatus}</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16, gap: 12 }}>
+        <button onClick={onBack} style={backBtn}>Cancel</button>
+        <button onClick={onSubmit} disabled={saving || marked === 0}
+          style={{ padding: '12px 28px', background: 'linear-gradient(135deg, #3b82f6, #2563eb)', border: 'none', borderRadius: 8, color: '#fff', fontFamily: "'Syne', sans-serif", fontWeight: 700, cursor: 'pointer', opacity: saving || marked === 0 ? 0.6 : 1 }}>
+          {saving ? 'Saving...' : `✅ Save Attendance (${marked}/${total})`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Dropout Risk View ─────────────────────────────────────────
+
+function RiskView({ riskList, summary }) {
+  const [filter, setFilter] = useState('ALL');
+  const filtered = filter === 'ALL' ? riskList : riskList.filter(r => r.risk_level === filter);
+
+  return (
+    <div>
+      {/* Summary cards */}
+      {summary && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 24 }}>
+          {[
+            { label: 'Total Tracked', val: summary.total,    color: '#3b82f6' },
+            { label: 'Critical',      val: summary.critical, color: '#ef4444' },
+            { label: 'High Risk',     val: summary.high,     color: '#f87171' },
+            { label: 'Medium Risk',   val: summary.medium,   color: '#f59e0b' },
+            { label: 'Avg Risk %',    val: `${summary.avg_risk}%`, color: '#94a3b8' },
+          ].map(s => (
+            <div key={s.label} style={{ ...card, padding: '16px', textAlign: 'center' }}>
+              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: s.color, fontFamily: "'Syne', sans-serif" }}>{s.val}</div>
+              <div style={{ fontSize: '0.62rem', color: '#4a6080', letterSpacing: '0.1em', textTransform: 'uppercase', marginTop: 4 }}>{s.label}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Filter */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        {['ALL','CRITICAL','HIGH','MEDIUM'].map(f => (
+          <button key={f} onClick={() => setFilter(f)}
+            style={{ padding: '6px 14px', borderRadius: 6, cursor: 'pointer', fontSize: '0.72rem', fontFamily: "'DM Sans', sans-serif", background: filter === f ? RISK_BG[f] || 'rgba(59,130,246,0.15)' : 'none', color: filter === f ? (RISK_COLOR[f] || '#3b82f6') : '#4a6080', border: `1px solid ${filter === f ? (RISK_COLOR[f] || '#3b82f6') : '#1e2d40'}` }}>
+            {f}
+          </button>
+        ))}
+      </div>
+
+      {filtered.length === 0 ? (
+        <div style={emptyState}>
+          <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>🎉</div>
+          No {filter !== 'ALL' ? filter.toLowerCase() + ' risk ' : ''}students detected.
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {filtered.map(r => (
+            <div key={r.id} style={{ ...card, borderLeft: `4px solid ${RISK_COLOR[r.risk_level]}`, padding: '16px 20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+                    <span style={{ color: '#fff', fontWeight: 600, fontSize: '0.88rem' }}>{r.student_name}</span>
+                    <span style={{ padding: '2px 8px', borderRadius: 4, fontSize: '0.62rem', fontWeight: 700, background: RISK_BG[r.risk_level], color: RISK_COLOR[r.risk_level] }}>
+                      {r.risk_level_display}
+                    </span>
+                    {r.mentor_assigned && <span style={{ fontSize: '0.62rem', color: '#00d4aa' }}>✓ Mentor Assigned</span>}
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: '#4a6080' }}>{r.admission_number}</div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontSize: '2rem', fontWeight: 800, color: RISK_COLOR[r.risk_level], fontFamily: "'Syne', sans-serif" }}>
+                    {parseFloat(r.risk_percentage).toFixed(0)}%
+                  </div>
+                  <div style={{ fontSize: '0.62rem', color: '#4a6080' }}>DROPOUT RISK</div>
+                </div>
+              </div>
+
+              {/* Metrics row */}
+              <div style={{ display: 'flex', gap: 20, marginBottom: 12 }}>
+                {[
+                  { label: 'Attendance', val: `${r.attendance_rate}%`, warn: r.attendance_rate < 75 },
+                  { label: 'Consec. Absences', val: r.consecutive_absences, warn: r.consecutive_absences >= 3 },
+                  { label: 'Competency Avg', val: r.avg_competency_score ? `${r.avg_competency_score}%` : '—', warn: r.avg_competency_score && r.avg_competency_score < 55 },
+                  { label: 'Skill Gaps', val: r.has_skill_gaps ? 'Yes' : 'None', warn: r.has_skill_gaps },
+                ].map(m => (
+                  <div key={m.label}>
+                    <div style={{ fontSize: '0.62rem', color: '#4a6080', marginBottom: 2 }}>{m.label}</div>
+                    <div style={{ fontSize: '0.82rem', fontWeight: 600, color: m.warn ? '#f87171' : '#cbd5e1' }}>{m.val}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Risk factors */}
+              {r.risk_factors?.length > 0 && (
+                <div style={{ marginBottom: 10 }}>
+                  <div style={{ fontSize: '0.62rem', color: '#4a6080', letterSpacing: '0.1em', marginBottom: 6 }}>RISK FACTORS</div>
+                  {r.risk_factors.map((f, i) => (
+                    <div key={i} style={{ fontSize: '0.72rem', color: '#94a3b8', padding: '3px 0', borderBottom: '1px solid #0a1020', display: 'flex', gap: 8 }}>
+                      <span style={{ color: RISK_COLOR[r.risk_level] }}>▸</span> {f}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Recommendations */}
+              {r.recommendations?.length > 0 && (
+                <div>
+                  <div style={{ fontSize: '0.62rem', color: '#00d4aa', letterSpacing: '0.1em', marginBottom: 6 }}>💡 AI RECOMMENDATIONS</div>
+                  {r.recommendations.map((rec, i) => (
+                    <div key={i} style={{ fontSize: '0.72rem', color: '#4a8090', padding: '3px 0', display: 'flex', gap: 8 }}>
+                      <span>→</span> {rec}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── New Session Form ──────────────────────────────────────────
+
+function NewSessionView({ onSuccess }) {
+  const [units, setUnits] = useState([]);
+  const [form, setForm]   = useState({ unit: '', session_type: 'THEORY', date: new Date().toISOString().split('T')[0], start_time: '08:00', end_time: '10:00', venue: '', topic: '' });
+  const [saving, setSaving] = useState(false);
+  const [error, setError]   = useState('');
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  useEffect(() => {
+    api.get('/programmes/').then(r => {
+      // Get units from all programmes
+      Promise.all(r.data.map(p => api.get(`/programmes/${p.id}/`))).then(results => {
+        const all = results.flatMap(r => r.data.units || []);
+        setUnits(all);
+      });
+    });
+  }, []);
+
+  const submit = async () => {
+    if (!form.unit) { setError('Please select a unit.'); return; }
+    setSaving(true); setError('');
+    try {
+      const res = await api.post('/attendance/sessions/', form);
+      onSuccess(res.data);
+    } catch (e) {
+      setError(JSON.stringify(e.response?.data) || 'Failed to create session.');
+    }
+    setSaving(false);
+  };
+
+  return (
+    <div style={{ maxWidth: 560 }}>
+      <div style={card}>
+        <h3 style={cardTitle}>Create New Session</h3>
+        {error && <div style={errBox}>{error}</div>}
+
+        <div style={fg}>
+          <label style={lbl}>Unit *</label>
+          <select style={sel} value={form.unit} onChange={e => set('unit', e.target.value)}>
+            <option value="">— Select unit —</option>
+            {units.map(u => <option key={u.id} value={u.id}>{u.code} — {u.name}</option>)}
+          </select>
+        </div>
+        <div style={fg}>
+          <label style={lbl}>Session Type</label>
+          <select style={sel} value={form.session_type} onChange={e => set('session_type', e.target.value)}>
+            {[['THEORY','Theory Class'],['PRACTICAL','Practical / Workshop'],['FIELD','Field Trip'],['ONLINE','Online'],['EXAM','Examination']].map(([v,l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+          <div style={fg}><label style={lbl}>Date</label><input style={inp} type="date" value={form.date} onChange={e => set('date', e.target.value)} /></div>
+          <div style={fg}><label style={lbl}>Start</label><input style={inp} type="time" value={form.start_time} onChange={e => set('start_time', e.target.value)} /></div>
+          <div style={fg}><label style={lbl}>End</label><input style={inp} type="time" value={form.end_time} onChange={e => set('end_time', e.target.value)} /></div>
+        </div>
+        <div style={fg}><label style={lbl}>Venue</label><input style={inp} value={form.venue} onChange={e => set('venue', e.target.value)} placeholder="e.g. EEE Lab 1" /></div>
+        <div style={fg}><label style={lbl}>Topic / Title</label><input style={inp} value={form.topic} onChange={e => set('topic', e.target.value)} placeholder="e.g. Ladder Logic Programming" /></div>
+
+        <button onClick={submit} disabled={saving} style={{ width: '100%', padding: '13px', marginTop: 8, background: 'linear-gradient(135deg, #3b82f6, #2563eb)', border: 'none', borderRadius: 8, color: '#fff', fontFamily: "'Syne', sans-serif", fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.7 : 1 }}>
+          {saving ? 'Creating...' : '+ Create Session'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Shared styles ─────────────────────────────────────────────
+const tabs    = { display: 'flex', borderBottom: '1px solid #111e30', marginBottom: 24 };
+const tabBtn  = { padding: '10px 20px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: "'DM Sans', sans-serif", fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 8 };
+const badge   = { background: 'rgba(248,113,113,0.2)', color: '#f87171', borderRadius: 10, padding: '1px 7px', fontSize: '0.65rem', fontWeight: 700 };
+const card    = { background: '#080e1c', border: '1px solid #111e30', borderRadius: 12, padding: 20 };
+const cardTitle = { margin: '0 0 20px', fontSize: '0.92rem', fontWeight: 600, color: '#fff', fontFamily: "'Syne', sans-serif" };
+const th      = { fontSize: '0.62rem', letterSpacing: '0.1em', color: '#2d4a6e', textTransform: 'uppercase', textAlign: 'left', padding: '10px 12px 10px 0' };
+const td      = { padding: '11px 12px 11px 0', verticalAlign: 'middle' };
+const fg      = { display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 };
+const lbl     = { fontSize: '0.62rem', letterSpacing: '0.12em', color: '#4a6080', textTransform: 'uppercase', fontWeight: 600 };
+const inp     = { background: 'rgba(255,255,255,0.03)', border: '1px solid #1e2d40', borderRadius: 8, padding: '11px 14px', color: '#fff', fontSize: '0.88rem', fontFamily: "'DM Sans', sans-serif", width: '100%', boxSizing: 'border-box' };
+const sel     = { ...inp, cursor: 'pointer' };
+const backBtn = { padding: '8px 16px', background: 'none', border: '1px solid #1e2d40', borderRadius: 8, color: '#4a6080', cursor: 'pointer', fontSize: '0.78rem', fontFamily: "'DM Sans', sans-serif" };
+const emptyState = { textAlign: 'center', padding: '60px 20px', color: '#4a6080', fontSize: '0.82rem' };
+const centered   = { display: 'flex', alignItems: 'center', justifyContent: 'center', height: 200, color: '#4a6080' };
+const errBox     = { padding: '10px 14px', background: 'rgba(248,113,113,0.1)', border: '1px solid rgba(248,113,113,0.3)', borderRadius: 8, color: '#f87171', fontSize: '0.78rem', marginBottom: 14 };

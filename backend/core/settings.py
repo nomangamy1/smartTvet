@@ -25,6 +25,8 @@ INSTALLED_APPS = [
     'programmes',
     'students',
     'ai_engine',
+    'competency',
+    'attendance',
 ]
 
 MIDDLEWARE = [

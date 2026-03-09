@@ -6,6 +6,8 @@ import PrincipalDashboard from './pages/PrincipalDashboard';
 import TrainerDashboard from './pages/TrainerDashboard';
 import StudentDashboard from './pages/StudentDashboard';
 import Unauthorized from './pages/Unauthorized';
+import CompetencyTracker from './pages/competencyTracker';
+import AttendancePage from './pages/AttendancePage';
 
 export default function App() {
   return (
@@ -14,8 +16,20 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/unauthorized" element={<Unauthorized />} />
-
-          <Route
+          <Route path="/dashboard/trainer/competencies"
+            element={<ProtectedRoute allowedRoles={['TRAINER','HOD','PRINCIPAL']}>
+  <CompetencyTracker />
+  </ProtectedRoute>}
+/>
+<Route path="/dashboard/trainer/attendance" 
+element={
+     <ProtectedRoute allowedRoles={['TRAINER','HOD','PRINCIPAL']}>
+     <AttendancePage />
+   </ProtectedRoute>
+   }
+   />
+    
+   <Route
             path="/dashboard/principal"
             element={
               <ProtectedRoute allowedRoles={['PRINCIPAL']}>
