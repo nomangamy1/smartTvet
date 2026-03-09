@@ -1,0 +1,62 @@
+version: '3.9'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: smarttvet_db
+    restart: always
+    environment:
+      MYSQL_DATABASE: smarttvet
+      MYSQL_USER: smarttvet_user
+      MYSQL_PASSWORD: smarttvet_pass
+      MYSQL_ROOT_PASSWORD: rootpass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: smarttvet_backend
+    restart: always
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py create_roles &&
+             python manage.py seed_programmes &&
+             python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./backend:/app
+    ports:
+      - "8000:8000"
+    environment:
+      - DEBUG=True
+      - DB_NAME=smarttvet
+      - DB_USER=smarttvet_user
+      - DB_PASSWORD=smarttvet_pass
+      - DB_HOST=db
+      - DB_PORT=3306
+      - SECRET_KEY=smarttvet-super-secret-key-change-in-production
+      - JWT_ACCESS_TOKEN_LIFETIME=60
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: smarttvet_frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend/src:/app/src
+    environment:
+      - REACT_APP_API_URL=http://localhost:8000
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:
