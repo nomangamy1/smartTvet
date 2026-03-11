@@ -244,7 +244,7 @@ class StudentListSerializer(serializers.ModelSerializer):
         model = StudentProfile
         fields = [
             'id', 'admission_number', 'full_name', 'email',
-            'gender', 'county', 'status', 'intake_year', 'programme', 'created_at'
+            'gender', 'county', 'status', 'intake_month','intake_year', 'programme', 'created_at'
         ]
 
     def get_programme(self, obj):

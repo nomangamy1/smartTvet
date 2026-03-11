@@ -8,6 +8,7 @@ import StudentDashboard from './pages/StudentDashboard';
 import Unauthorized from './pages/Unauthorized';
 import CompetencyTracker from './pages/competencyTracker';
 import AttendancePage from './pages/AttendancePage';
+import WorkshopPage from './pages/WorkshopPage';
 
 export default function App() {
   return (
@@ -28,7 +29,11 @@ element={
    </ProtectedRoute>
    }
    />
-    
+    <Route path="/dashboard/trainer/workshop"
+ element={<ProtectedRoute allowedRoles={['TRAINER','HOD','PRINCIPAL']}>
+ <WorkshopPage />
+ </ProtectedRoute>}
+ />
    <Route
             path="/dashboard/principal"
             element={

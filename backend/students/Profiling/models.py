@@ -84,8 +84,9 @@ class StudentProfile(models.Model):
 
     # Enrolment status
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='ACTIVE')
-    intake_year = models.IntegerField(default=timezone.now().year)
-    intake_term = models.CharField(max_length=20, default='January')
+    # Add to StudentProfile model
+    intake_month = models.CharField(max_length=3, choices=INTAKE_MONTHS, blank=True)
+    intake_year  = models.IntegerField(null=True, blank=True)
 
     # AI placement result
     ai_recommended_programme = models.ForeignKey(

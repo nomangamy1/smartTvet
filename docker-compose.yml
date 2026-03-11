@@ -29,6 +29,7 @@ services:
              python manage.py seed_programmes &&
              python manage.py seed_competency &&
              python manage.py seed_students &&
+             python manage.py seed_workshop &&
              python manage.py runserver 0.0.0.0:8000"
     volumes:
       - ./backend:/app

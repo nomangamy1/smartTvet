@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     'ai_engine',
     'competency',
     'attendance',
+    'workshop',
 ]
 
 MIDDLEWARE = [

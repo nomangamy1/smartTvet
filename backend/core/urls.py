@@ -15,6 +15,7 @@ urlpatterns = [
 
     path('api/competency/',  include('competency.urls')),
     path('api/attendance/',  include('attendance.urls')),
+    path('api/workshop/', include('workshop.urls')),
     # path('api/finance/',     include('finance.urls')),
     # path('api/assessment/',  include('assessment.urls')),
     # path('api/jobs/',        include('employment.urls')),
