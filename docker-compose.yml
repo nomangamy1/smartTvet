@@ -1,65 +1,81 @@
 version: '3.9'
 
 services:
+
+  # ── MySQL Database ──────────────────────────────────────────
   db:
     image: mysql:8.0
     container_name: smarttvet_db
     restart: always
     environment:
-      MYSQL_DATABASE: smarttvet
-      MYSQL_USER: smarttvet_user
-      MYSQL_PASSWORD: smarttvet_pass
+      MYSQL_DATABASE:      smarttvet
+      MYSQL_USER:          smarttvet_user
+      MYSQL_PASSWORD:      smarttvet_pass
       MYSQL_ROOT_PASSWORD: rootpass
     ports:
-      - "3306:3306"
+      - "3306:3306"       # Exposes MySQL on your host so you can
+                          # connect with DBeaver / TablePlus / MySQL Workbench
     volumes:
-      - mysql_data:/var/lib/mysql
+      - mysql_data:/var/lib/mysql   # Data persists across container restarts
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      timeout: 20s
-      retries: 10
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpass"]
+      interval: 5s
+      timeout: 10s
+      retries: 20         # Give MySQL up to 100s to start (slow on first run)
+      start_period: 30s
 
+  # ── Django Backend ──────────────────────────────────────────
   backend:
     build: ./backend
     container_name: smarttvet_backend
     restart: always
-    command: >
-      sh -c "python manage.py migrate &&
-             python manage.py create_roles &&
-             python manage.py seed_programmes &&
-             python manage.py seed_competency &&
-             python manage.py seed_students &&
-             python manage.py seed_workshop &&
-             python manage.py runserver 0.0.0.0:8000"
+    # No 'command' here — entrypoint.sh handles everything:
+    #   wait for DB → makemigrations → migrate → seed → runserver
     volumes:
-      - ./backend:/app
+      - ./backend:/app          # Live reload — code changes reflect instantly
+      - static_files:/app/staticfiles
+      - media_files:/app/media
     ports:
       - "8000:8000"
     environment:
-      - DEBUG=True
-      - DB_NAME=smarttvet
-      - DB_USER=smarttvet_user
-      - DB_PASSWORD=smarttvet_pass
-      - DB_HOST=db
-      - DB_PORT=3306
-      - SECRET_KEY=smarttvet-super-secret-key-change-in-production
-      - JWT_ACCESS_TOKEN_LIFETIME=60
+      DEBUG:                    "True"
+      SECRET_KEY:               "smarttvet-dev-secret-key-change-in-production"
+      # ── Database ──────────────────────────────
+      # DB_HOST must be 'db' — the service name above.
+      # Never 'localhost' inside Docker.
+      DB_NAME:                  smarttvet
+      DB_USER:                  smarttvet_user
+      DB_PASSWORD:              smarttvet_pass
+      DB_HOST:                  db
+      DB_PORT:                  "3306"
+      # ── JWT ───────────────────────────────────
+      JWT_ACCESS_TOKEN_LIFETIME: "60"
+      # ── Django ────────────────────────────────
+      DJANGO_SETTINGS_MODULE:   core.settings
     depends_on:
       db:
-        condition: service_healthy
+        condition: service_healthy    # Wait until MySQL passes its healthcheck
 
+  # ── React Frontend ──────────────────────────────────────────
   frontend:
     build: ./frontend
     container_name: smarttvet_frontend
     restart: always
+    volumes:
+      - ./frontend/src:/app/src       # Live reload — src changes reflect instantly
+      - ./frontend/public:/app/public
+      # node_modules stays inside the container — do NOT mount it
+      # from host or you'll get platform mismatch errors on Linux vs Mac
     ports:
       - "3000:3000"
-    volumes:
-      - ./frontend/src:/app/src
     environment:
-      - REACT_APP_API_URL=http://localhost:8000
+      REACT_APP_API_URL:        "http://localhost:8000"
+      CHOKIDAR_USEPOLLING:      "true"    # Needed for file watching inside Docker
+      WDS_SOCKET_PORT:          "0"       # Fixes React hot-reload WebSocket in Docker
     depends_on:
       - backend
 
 volumes:
-  mysql_data:
+  mysql_data:       # Persistent database storage
+  static_files:     # Django collected static files
+  media_files:      # Uploaded files (waiver docs, etc.)

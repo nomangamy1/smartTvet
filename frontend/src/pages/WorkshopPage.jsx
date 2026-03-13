@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import DashboardLayout from '../components/DashboardLayout';
 import api from '../api';
+import AIAdvisor from '../components/AIAdvisor';
+
 
 const navItems = [
   { icon: '⬡',  label: 'Overview',    path: '/dashboard/trainer' },

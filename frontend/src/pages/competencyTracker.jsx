@@ -3,11 +3,11 @@ import DashboardLayout from '../components/DashboardLayout';
 import api from '../api';
 
 const navItems = [
-  { icon: '⬡', label: 'Overview',      path: '/dashboard/trainer' },
-  { icon: '📚', label: 'My Classes',    path: '/dashboard/trainer/classes' },
-  { icon: '✅', label: 'Attendance',    path: '/dashboard/trainer/attendance' },
-  { icon: '🏆', label: 'Competencies', path: '/dashboard/trainer/competencies' },
-  { icon: '📝', label: 'Assessments',  path: '/dashboard/trainer/assessments' },
+  { icon: '⬡', label: 'Overview',   path: '/dashboard/trainer' },
+  { icon: '📚', label: 'My Classes',   path: '/dashboard/trainer/classes' },
+  { icon: '✅', label: 'Attendance',   path: '/dashboard/trainer/attendance '},
+  { icon: '🏆', label: 'Competencies', path: '/dashboard/trainer/competencies'},
+  { icon: '📝', label: 'Assessments',  path: '/dashboard/trainer/assessments'},
   { icon: '🧠', label: 'AI Insights',  path: '/dashboard/trainer/ai' },
 ];
 
