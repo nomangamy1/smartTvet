@@ -16,8 +16,8 @@ import AttendancePage     from './pages/AttendancePage';
 import WorkshopPage       from './pages/WorkshopPage';
 import FinancePage        from './pages/FinancePage';
 import AnalyticsDashboard from './pages/AnalyticsDashboard';
-
-
+import JobsPage from './pages/JobsPage';
+import AlumniPage from './pages/AlumniPage';
 
 // ── Role shorthands ───────────────────────────────────────────
 const PRINCIPAL_ROLES  = ['PRINCIPAL', 'DEPUTY_PRINCIPAL'];
@@ -75,6 +75,7 @@ element={<ProtectedRoute allowedRoles={['HOD']}>
 <AnalyticsDashboard />
 </ProtectedRoute>} />
 
+
           {/* HOD uses trainer dashboard for now — will get own in a later module */}
           <Route path="/dashboard/hod"
             element={
@@ -99,6 +100,11 @@ element={<ProtectedRoute allowedRoles={['HOD']}>
               </ProtectedRoute>
             }
           />
+          <Route path="/dashboard/principal/jobs"
+element={<ProtectedRoute allowedRoles={['PRINCIPAL','DEPUTY_PRINCIPAL','HOD','TRAINER']}><JobsPage /></ProtectedRoute>} />
+<Route path="/dashboard/student/jobs"
+element={<ProtectedRoute allowedRoles={['STUDENT']}><JobsPage /></ProtectedRoute>} />
+
 
           {/* ── Competency Tracker ─────────────────────────── */}
           {/* Trainer/HOD/Principal manage assessments */}
@@ -196,6 +202,13 @@ element={<ProtectedRoute allowedRoles={['HOD']}>
               </ProtectedRoute>
             }
           />
+          <Route path="/dashboard/student/alumni"
+element={<ProtectedRoute allowedRoles={['STUDENT','ALUMNI']}><AlumniPage /></ProtectedRoute>} />
+
+<Route path="/dashboard/principal/alumni"
+element={<ProtectedRoute allowedRoles={['PRINCIPAL','DEPUTY_PRINCIPAL']}><AlumniPage /></ProtectedRoute>} />
+<Route path="/dashboard/registrar/alumni"
+element={<ProtectedRoute allowedRoles={['REGISTRAR']}><AlumniPage /></ProtectedRoute>} />
 
           <Route path="/"  element={<Navigate to="/login" replace />} />
           <Route path="*"  element={<Navigate to="/login" replace />} />

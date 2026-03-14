@@ -66,7 +66,8 @@ python manage.py seed_programmes       && echo "   ✅ Programmes seeded"
 python manage.py seed_competency       && echo "   ✅ Competency units seeded"
 python manage.py seed_workshop         && echo "   ✅ Workshops & equipment seeded"
 python manage.py seed_fee_structures   && echo "   ✅ Fee structures seeded"
-
+python manage.py makemigrations  employment  --no-input && python manage.py migrate employment --no-input
+python manage.py makemigrations alumni --no-input
 # ── Start server ──────────────────────────────────────────────
 echo ""
 echo "🚀 Starting Django development server..."

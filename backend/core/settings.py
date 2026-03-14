@@ -32,6 +32,8 @@ INSTALLED_APPS = [
     'workshop',
     'finance',
     'analytics',
+    'employment',
+    'alumni',
 ]
 
 MIDDLEWARE = [

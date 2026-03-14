@@ -24,6 +24,8 @@ urlpatterns = [
 
     # Module 5 — Finance & Fee Management
     path('api/finance/',    include('finance.urls')),
+    path('api/employment/', include('employment.urls')),
+    path('api/alumni/', include('alumni.urls')),
 
     path('api/analytics/',   include('analytics.urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

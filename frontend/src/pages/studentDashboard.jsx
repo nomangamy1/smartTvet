@@ -52,6 +52,7 @@ export default function StudentDashboard() {
     { icon:'📅', label:'Attendance', path:'/dashboard/student/attendance' },
     { icon:'💰', label:'Finance',    path:'/dashboard/student/finance' },
     { icon:'🔧', label:'Timetable',  path:'/dashboard/student/workshop' },
+    { label:'Alumni', path:'/dashboard/student/alumni', icon:'🎓', color:'#a78bfa' }
   ];
 
   useEffect(() => {
