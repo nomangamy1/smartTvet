@@ -4,28 +4,38 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 urlpatterns = [
+    path('', lambda r: __import__('django.shortcuts').shortcuts.redirect('admin/', permanent=False)),
     path('admin/', admin.site.urls),
 
-    # Auth (accounts)
-    path('api/auth/',       include('accounts.urls')),
+    # ── Auth ─────────────────────────────────────────────────
+    path('api/auth/',        include('accounts.urls')),
 
-    # Module 1 — Student Registration
-    path('api/students/',   include('students.urls')),
-    path('api/programmes/', include('programmes.urls')),
+    # ── Module 1 — Student Registration + AI Placement ───────
+    path('api/students/',    include('students.urls')),
+    path('api/programmes/',  include('programmes.urls')),
 
-    # Module 2 — Competency Tracker
-    path('api/competency/', include('competency.urls')),
+    # ── Module 2 — CBET Competency Tracker ───────────────────
+    path('api/competency/',  include('competency.urls')),
 
-    # Module 3 — Attendance & Dropout Risk
-    path('api/attendance/', include('attendance.urls')),
+    # ── Module 3 — Smart Attendance & Dropout Risk ────────────
+    path('api/attendance/',  include('attendance.urls')),
 
-    # Module 4 — Workshop & Equipment
-    path('api/workshop/',   include('workshop.urls')),
+    # ── Module 4 — Workshop & Equipment Intelligence ──────────
+    path('api/workshop/',    include('workshop.urls')),
 
-    # Module 5 — Finance & Fee Management
-    path('api/finance/',    include('finance.urls')),
-    path('api/employment/', include('employment.urls')),
-    path('api/alumni/', include('alumni.urls')),
+    # ── Module 5 — Finance & Fee Management ──────────────────
+    path('api/finance/',     include('finance.urls')),
 
+    # ── Module 6 — CDACC Assessment & Certificates ───────────
+    path('api/assessment/',  include('assessment.urls')),
+
+    # ── Module 7 — AI Analytics Dashboard ────────────────────
     path('api/analytics/',   include('analytics.urls')),
+
+    # ── Module 8 — AI Job Matching ────────────────────────────
+    path('api/employment/',  include('employment.urls')),
+
+    # ── Module 9 — Alumni Tracking ───────────────────────────
+    path('api/alumni/',      include('alumni.urls')),
+
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

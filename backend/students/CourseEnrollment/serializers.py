@@ -100,7 +100,7 @@ class StudentRegistrationSerializer(serializers.Serializer):
     has_disability = serializers.BooleanField(default=False)
     disability_type = serializers.CharField(required=False, allow_blank=True)
     disability_severity = serializers.CharField(required=False, allow_blank=True)
-    disability_description = serializers.TextField(required=False, allow_blank=True, style={'base_template': 'textarea.html'})
+    disability_description = serializers.CharField(required=False, allow_blank=True, style={'base_template': 'textarea.html'})
     support_required = serializers.CharField(required=False, allow_blank=True)
 
     # Step 6 — Programme enrollment

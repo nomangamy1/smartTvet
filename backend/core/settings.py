@@ -22,8 +22,8 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     'auditlog',
-    # SmartTVET apps — order matters for migrations
-    'accounts',
+    #accounts.apps.AccountsConfig',
+    'accounts',      # Use simple name
     'programmes',
     'students',
     'ai_engine',
@@ -31,9 +31,12 @@ INSTALLED_APPS = [
     'attendance',
     'workshop',
     'finance',
+    'assessment',
     'analytics',
     'employment',
     'alumni',
+
+
 ]
 
 MIDDLEWARE = [
@@ -74,7 +77,7 @@ DATABASES = {
         'NAME':     os.environ.get('DB_NAME',     'smarttvet'),
         'USER':     os.environ.get('DB_USER',     'smarttvet_user'),
         'PASSWORD': os.environ.get('DB_PASSWORD', 'smarttvet_pass'),
-        'HOST':     os.environ.get('DB_HOST',     'localhost'),  # overridden to 'db' by docker-compose
+        'HOST':     os.environ.get('DB_HOST',     'db'),
         'PORT':     os.environ.get('DB_PORT',     '3306'),
         'OPTIONS': {
             'charset': 'utf8mb4',
@@ -101,16 +104,16 @@ REST_FRAMEWORK = {
 }
 
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME':  timedelta(minutes=int(os.environ.get('JWT_ACCESS_TOKEN_LIFETIME', 60))),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
-    'ROTATE_REFRESH_TOKENS':  True,
+    'ACCESS_TOKEN_LIFETIME':    timedelta(minutes=int(os.environ.get('JWT_ACCESS_TOKEN_LIFETIME', 60))),
+    'REFRESH_TOKEN_LIFETIME':   timedelta(days=1),
+    'ROTATE_REFRESH_TOKENS':    True,
     'BLACKLIST_AFTER_ROTATION': True,
-    'UPDATE_LAST_LOGIN':      True,
-    'ALGORITHM':              'HS256',
-    'SIGNING_KEY':            SECRET_KEY,
-    'AUTH_HEADER_TYPES':      ('Bearer',),
-    'USER_ID_FIELD':          'id',
-    'USER_ID_CLAIM':          'user_id',
+    'UPDATE_LAST_LOGIN':        True,
+    'ALGORITHM':                'HS256',
+    'SIGNING_KEY':              SECRET_KEY,
+    'AUTH_HEADER_TYPES':        ('Bearer',),
+    'USER_ID_FIELD':            'id',
+    'USER_ID_CLAIM':            'user_id',
 }
 
 CORS_ALLOWED_ORIGINS = [
@@ -124,7 +127,7 @@ TIME_ZONE     = 'Africa/Nairobi'
 USE_I18N      = True
 USE_TZ        = True
 
-STATIC_URL = '/static/'
+STATIC_URL  = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL   = '/media/'
 MEDIA_ROOT  = BASE_DIR / 'media'
@@ -149,5 +152,11 @@ LOGGING = {
     'root': {
         'handlers': ['console'],
         'level': 'INFO',
+    },
+    'loggers': {
+        'alumni': {
+            'handlers': ['console'],
+            'level': 'WARNING',
+        },
     },
 }
