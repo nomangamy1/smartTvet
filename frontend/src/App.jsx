@@ -20,7 +20,14 @@ import FinancePage        from './pages/FinancePage';         // Module 5
 import AssessmentPage     from './pages/AssessmentPage';      // Module 6
 import AnalyticsDashboard from './pages/AnalyticsDashboard';  // Module 7
 import JobsPage           from './pages/JobsPage';            // Module 8
-import AlumniPage         from './pages/AlumniPage';          // Module 9 — fixed casing
+import KnowledgeHubPage from './pages/KnowledgeHubPage';
+import ResourcesPage    from './pages/ResourcesPage';
+import AttachmentPage from './pages/AttachmentPage';
+import HODAcademicPage   from './pages/HODAcademicPage';
+import StaffManagementPage from './pages/StaffManagementPage';
+import DepartmentsPage  from './pages/DepartmentsPage';
+import AlumniPage             from './pages/AlumniPage';
+import ApplicationReviewPage from './pages/ApplicationReviewPage';          // Module 9 — fixed casing
 
 // ── Role shorthands ───────────────────────────────────────────
 const PRINCIPAL_ROLES  = ['PRINCIPAL', 'DEPUTY_PRINCIPAL'];
@@ -122,6 +129,18 @@ export default function App() {
           <Route path="/dashboard/principal/analytics"
             element={<ProtectedRoute allowedRoles={PRINCIPAL_ROLES}><AnalyticsDashboard /></ProtectedRoute>}
           />
+          <Route path="/dashboard/trainer/knowledge"
+            element={<ProtectedRoute allowedRoles={['HOD','TRAINER','PRINCIPAL','DEPUTY_PRINCIPAL']}><KnowledgeHubPage /></ProtectedRoute>}
+          />
+          <Route path="/dashboard/trainer/resources"
+            element={<ProtectedRoute allowedRoles={['HOD','TRAINER','PRINCIPAL','DEPUTY_PRINCIPAL']}><ResourcesPage /></ProtectedRoute>}
+          />
+          <Route path="/dashboard/hod/attachment"
+            element={<ProtectedRoute allowedRoles={['HOD','TRAINER','REGISTRAR','PRINCIPAL','DEPUTY_PRINCIPAL']}><AttachmentPage /></ProtectedRoute>}
+          />
+          <Route path="/dashboard/hod/academic"
+            element={<ProtectedRoute allowedRoles={['HOD']}><HODAcademicPage /></ProtectedRoute>}
+          />
           <Route path="/dashboard/hod/analytics"
             element={<ProtectedRoute allowedRoles={['HOD']}><AnalyticsDashboard /></ProtectedRoute>}
           />
@@ -138,11 +157,29 @@ export default function App() {
           />
 
           {/* ── Module 9 — Alumni ──────────────────────────── */}
+          <Route path="/dashboard/student/knowledge"
+            element={<ProtectedRoute allowedRoles={['STUDENT','ALUMNI']}><KnowledgeHubPage /></ProtectedRoute>}
+          />
+          <Route path="/dashboard/student/resources"
+            element={<ProtectedRoute allowedRoles={['STUDENT','ALUMNI']}><ResourcesPage /></ProtectedRoute>}
+          />
+          <Route path="/dashboard/student/attachment"
+            element={<ProtectedRoute allowedRoles={['STUDENT','ALUMNI']}><AttachmentPage /></ProtectedRoute>}
+          />
           <Route path="/dashboard/student/alumni"
             element={<ProtectedRoute allowedRoles={['STUDENT', 'ALUMNI']}><AlumniPage /></ProtectedRoute>}
           />
+          <Route path="/dashboard/principal/staff"
+            element={<ProtectedRoute allowedRoles={['PRINCIPAL','DEPUTY_PRINCIPAL']}><StaffManagementPage /></ProtectedRoute>}
+          />
+          <Route path="/dashboard/principal/departments"
+            element={<ProtectedRoute allowedRoles={['PRINCIPAL','DEPUTY_PRINCIPAL']}><DepartmentsPage /></ProtectedRoute>}
+          />
           <Route path="/dashboard/principal/alumni"
             element={<ProtectedRoute allowedRoles={PRINCIPAL_ROLES}><AlumniPage /></ProtectedRoute>}
+          />
+          <Route path="/dashboard/registrar/applications"
+            element={<ProtectedRoute allowedRoles={['REGISTRAR','PRINCIPAL','DEPUTY_PRINCIPAL']}><ApplicationReviewPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/registrar/alumni"
             element={<ProtectedRoute allowedRoles={['REGISTRAR']}><AlumniPage /></ProtectedRoute>}

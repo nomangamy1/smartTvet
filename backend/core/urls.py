@@ -36,6 +36,9 @@ urlpatterns = [
     path('api/employment/',  include('employment.urls')),
 
     # ── Module 9 — Alumni Tracking ───────────────────────────
+    path('api/attachment/',  include('attachment.urls')),
+    path('api/knowledge/', include('knowledge.urls')),
+    path('api/resources/', include('resources.urls')),
     path('api/alumni/',      include('alumni.urls')),
 
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

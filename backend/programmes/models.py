@@ -1,68 +1,30 @@
 from django.db import models
 
 
-class Department(models.Model):
-    name = models.CharField(max_length=120)
-    code = models.CharField(max_length=10, unique=True)
-    head = models.ForeignKey(
-        'accounts.User', null=True, blank=True,
-        on_delete=models.SET_NULL, related_name='headed_department'
-    )
-    description = models.TextField(blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"{self.code} — {self.name}"
-
-    class Meta:
-        db_table = 'departments'
-
-
 class Programme(models.Model):
-    LEVEL_1 = 'L1'
-    LEVEL_2 = 'L2'
-    LEVEL_3 = 'L3'
-    LEVEL_4 = 'L4'
-    LEVEL_5 = 'L5'
-    LEVEL_6 = 'L6'
-
     LEVEL_CHOICES = [
-        (LEVEL_1, 'Certificate I'),
-        (LEVEL_2, 'Certificate II'),
-        (LEVEL_3, 'Certificate III'),
-        (LEVEL_4, 'Diploma'),
-        (LEVEL_5, 'Higher Diploma'),
-        (LEVEL_6, 'Bachelor of Technology'),
+        ('L1', 'Certificate I'),
+        ('L2', 'Certificate II'),
+        ('L3', 'Certificate III'),
+        ('L4', 'Diploma'),
+        ('L5', 'Higher Diploma'),
+        ('L6', 'Bachelor of Technology'),
     ]
-
     DURATION_CHOICES = [
-        (6,  '6 Months'),
-        (12, '1 Year'),
-        (18, '1.5 Years'),
-        (24, '2 Years'),
-        (36, '3 Years'),
+        (6,  '6 Months'),  (12, '1 Year'),
+        (18, '1.5 Years'), (24, '2 Years'), (36, '3 Years'),
     ]
 
-    name = models.CharField(max_length=200)
-    code = models.CharField(max_length=20, unique=True)
-    department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name='programmes')
-    level = models.CharField(max_length=5, choices=LEVEL_CHOICES)
+    name            = models.CharField(max_length=200)
+    code            = models.CharField(max_length=20, unique=True)
+    level           = models.CharField(max_length=5, choices=LEVEL_CHOICES)
     duration_months = models.IntegerField(choices=DURATION_CHOICES, default=24)
-    description = models.TextField(blank=True)
-    capacity = models.IntegerField(default=40)
-    is_active = models.BooleanField(default=True)
-
-    # AI placement tags — comma-separated keywords for matching
-    subject_tags = models.TextField(
-        blank=True,
-        help_text="Comma-separated subjects e.g. 'math,physics,electronics'"
-    )
-    min_grade = models.CharField(
-        max_length=5, default='C',
-        help_text="Minimum KCSE mean grade for AI placement"
-    )
-
-    created_at = models.DateTimeField(auto_now_add=True)
+    description     = models.TextField(blank=True)
+    capacity        = models.IntegerField(default=40)
+    is_active       = models.BooleanField(default=True)
+    subject_tags    = models.TextField(blank=True)
+    min_grade       = models.CharField(max_length=5, default='C')
+    created_at      = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return f"{self.name} ({self.get_level_display()})"
@@ -75,18 +37,124 @@ class Programme(models.Model):
         db_table = 'programmes'
 
 
-class Unit(models.Model):
-    programme = models.ForeignKey(Programme, on_delete=models.CASCADE, related_name='units')
-    name = models.CharField(max_length=200)
-    code = models.CharField(max_length=20)
-    credit_hours = models.IntegerField(default=3)
-    semester = models.IntegerField(default=1)
-    is_core = models.BooleanField(default=True)
-    description = models.TextField(blank=True)
+class IntakeGroup(models.Model):
+    """
+    A cohort of students — e.g. EEE-L5 September 2024.
+    Created by HOD. Links students, trainer assignments, timetable.
+    """
+    INTAKE_MONTHS = [
+        ('JAN','January'), ('MAR','March'),
+        ('JUL','July'),    ('SEP','September'),
+    ]
+    STATUS_CHOICES = [
+        ('UPCOMING',   'Upcoming'),
+        ('ACTIVE',     'Active'),
+        ('COMPLETED',  'Completed'),
+    ]
+
+    programme     = models.ForeignKey(
+        Programme, on_delete=models.CASCADE, related_name='intake_groups'
+    )
+    name          = models.CharField(
+        max_length=100,
+        help_text='Auto-generated e.g. EEE-L5 SEP 2024'
+    )
+    intake_month  = models.CharField(max_length=3, choices=INTAKE_MONTHS)
+    intake_year   = models.IntegerField()
+    status        = models.CharField(max_length=20, choices=STATUS_CHOICES, default='UPCOMING')
+    capacity      = models.IntegerField(default=40)
+    created_by    = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL,
+        null=True, related_name='created_intakes'
+    )
+    created_at    = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if not self.name:
+            self.name = f"{self.programme.code} {self.intake_month} {self.intake_year}"
+        super().save(*args, **kwargs)
+
+    @property
+    def student_count(self):
+        from students.models import StudentProfile
+        return StudentProfile.objects.filter(
+            intake_month=self.intake_month,
+            intake_year=self.intake_year,
+            enrollments__programme=self.programme,
+        ).distinct().count()
 
     def __str__(self):
-        return f"{self.code}: {self.name}"
+        return self.name
 
     class Meta:
-        db_table = 'units'
-        unique_together = ('programme', 'code')
+        db_table        = 'intake_groups'
+        unique_together = ('programme', 'intake_month', 'intake_year')
+        ordering        = ['-intake_year', 'intake_month']
+
+
+class UnitTrainerAssignment(models.Model):
+    """
+    Assigns a trainer to teach a specific CDACC unit for a specific intake.
+    HOD creates these assignments.
+    """
+    intake_group  = models.ForeignKey(
+        IntakeGroup, on_delete=models.CASCADE, related_name='trainer_assignments'
+    )
+    unit          = models.ForeignKey(
+        'assessment.CDACCUnit', on_delete=models.CASCADE, related_name='trainer_assignments'
+    )
+    trainer       = models.ForeignKey(
+        'accounts.User', on_delete=models.CASCADE,
+        related_name='unit_assignments',
+        limit_choices_to={'role__name': 'TRAINER'},
+    )
+    assigned_at   = models.DateTimeField(auto_now_add=True)
+    assigned_by   = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL,
+        null=True, related_name='made_unit_assignments'
+    )
+
+    def __str__(self):
+        return f"{self.trainer.get_full_name()} → {self.unit.unit_code} ({self.intake_group})"
+
+    class Meta:
+        db_table        = 'unit_trainer_assignments'
+        unique_together = ('intake_group', 'unit')
+
+
+class ProgrammeRequest(models.Model):
+    """
+    HOD requests a new programme. Principal approves.
+    """
+    STATUS_CHOICES = [
+        ('PENDING',   'Pending Principal Review'),
+        ('APPROVED',  'Approved'),
+        ('REJECTED',  'Rejected'),
+    ]
+
+    requested_by  = models.ForeignKey(
+        'accounts.User', on_delete=models.CASCADE, related_name='programme_requests'
+    )
+    name          = models.CharField(max_length=200)
+    code          = models.CharField(max_length=20)
+    level         = models.CharField(max_length=5, choices=Programme.LEVEL_CHOICES)
+    duration_months = models.IntegerField(default=24)
+    description   = models.TextField(blank=True)
+    justification = models.TextField(
+        help_text='Why is this programme needed? Market demand, student interest etc.'
+    )
+    status        = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
+    reviewed_by   = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='reviewed_programme_requests'
+    )
+    review_notes  = models.TextField(blank=True)
+    created_at    = models.DateTimeField(auto_now_add=True)
+    reviewed_at   = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.code} — {self.name} [{self.status}]"
+
+    class Meta:
+        db_table = 'programme_requests'
+        ordering = ['-created_at']

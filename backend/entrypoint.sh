@@ -42,7 +42,10 @@ python manage.py makemigrations finance     --no-input
 python manage.py makemigrations assessment  --no-input
 # analytics has no models — skip
 python manage.py makemigrations employment  --no-input
-python manage.py makemigrations alumni      --no-input
+python manage.py makemigrations alumni     --no-input
+python manage.py makemigrations resources   --no-input
+python manage.py makemigrations knowledge   --no-input   --no-input    --no-input
+python manage.py makemigrations attachment --no-input      --no-input
 
 # ── Apply migrations ──────────────────────────────────────────
 echo ""
@@ -59,10 +62,16 @@ echo ""
 echo "👥 Creating roles..."
 python manage.py create_roles
 
+# ── First-time RVTTI setup ───────────────────────────────────
+echo ""
+echo "🏫 Running RVTTI first-time setup..."
+python manage.py setup_rvtti && echo "   ✅ RVTTI staff accounts ready"
+
 # ── Seed data (all idempotent — safe to run every startup) ────
 echo ""
 echo "🌱 Seeding data..."
-python manage.py seed_programmes      && echo "   ✅ Programmes seeded"
+python manage.py seed_programmes       && echo "   ✅ Programmes seeded"
+python manage.py seed_departments      && echo "   ✅ Departments seeded"      && echo "   ✅ Programmes seeded"
 python manage.py seed_competency      && echo "   ✅ Competency units seeded"
 python manage.py seed_workshop        && echo "   ✅ Workshops & equipment seeded"
 python manage.py seed_fee_structures  && echo "   ✅ Fee structures seeded"

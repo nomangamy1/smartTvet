@@ -35,6 +35,9 @@ INSTALLED_APPS = [
     'analytics',
     'employment',
     'alumni',
+    'resources',
+    'knowledge',
+    'attachment',
 
 
 ]
