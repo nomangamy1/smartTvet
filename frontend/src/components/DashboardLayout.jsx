@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import NotificationBell from './NotificationBell';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -99,6 +100,7 @@ export default function DashboardLayout({ children, navItems, title, subtitle })
             <p style={styles.pageSubtitle}>{subtitle}</p>
           </div>
           <div style={styles.topBarRight}>
+            <NotificationBell />
             <div style={styles.liveIndicator}>
               <span style={styles.liveDot} />
               LIVE

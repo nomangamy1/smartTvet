@@ -69,6 +69,9 @@ class StudentProfile(models.Model):
     previous_institution  = models.CharField(max_length=200, blank=True)
     highest_qualification = models.CharField(max_length=100, blank=True)
     areas_of_interest     = models.TextField(blank=True)
+    birth_certificate = models.FileField(upload_to='students/docs/birth_certs/', null=True, blank=True)
+    parent_id_copy = models.FileField(upload_to='students/docs/parents/', null=True, blank=True)
+    parent_death_cert = models.FileField(upload_to='students/docs/parents/', null=True, blank=True, help_text="Required for orphans")
 
     intake_month = models.CharField(max_length=3, choices=INTAKE_MONTHS, blank=True)
     intake_year  = models.IntegerField(null=True, blank=True)
@@ -153,6 +156,9 @@ class DisabilityRecord(models.Model):
     description         = models.TextField(blank=True)
     support_required    = models.TextField(blank=True)
     medical_certificate = models.FileField(upload_to='students/medical/', null=True, blank=True)
+    birth_certificate = models.FileField(upload_to='students/documents/birth_certs/', null=True, blank=True)
+    parent_id_copy = models.FileField(upload_to='students/documents/parents/', null=True, blank=True)
+    admission_letter = models.FileField(upload_to='students/documents/admission/', null=True, blank=True)
     created_at          = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

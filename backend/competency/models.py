@@ -8,7 +8,7 @@ class CompetencyUnit(models.Model):
     One Unit → one CompetencyUnit → many RubricCriteria.
     """
     unit = models.OneToOneField(
-        'programmes.Unit',
+        'assessment.CDACCUnit',
         on_delete=models.CASCADE,
         related_name='competency_unit'
     )

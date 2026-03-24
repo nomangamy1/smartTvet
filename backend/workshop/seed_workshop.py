@@ -10,7 +10,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 from datetime import date, timedelta
 from workshop.models import Workshop, Equipment, Consumable
-from programmes.models import Department
+from accounts.models import Department  # noqa
 
 
 # ── RVTTI Department → Workshop mapping ──────────────────────

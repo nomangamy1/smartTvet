@@ -142,7 +142,7 @@ export default function LoginPage() {
             </button>
 
             <div style={S.footer}>
-              Forgot your password? Contact the Registrar's office.
+              <span onClick={() => navigate('/change-password?forgot=1')} style={{ cursor:'pointer', color:'#3b82f6', textDecoration:'underline' }}>Forgot your password?</span> The Registrar can reset it for you.
             </div>
           </div>
         </div>

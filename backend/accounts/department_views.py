@@ -79,8 +79,7 @@ class DepartmentListCreateView(APIView):
             try:
                 hod = User.objects.get(pk=hod_id, role__name='HOD')
                 dept.hod       = hod
-                hod.department = dept
-                hod.save(update_fields=['department'])
+                hod.department.set([dept])
                 dept.save(update_fields=['hod'])
             except User.DoesNotExist:
                 pass
@@ -127,14 +126,12 @@ class AssignHODView(APIView):
 
         # Remove old HOD's department link
         if dept.hod and dept.hod != hod:
-            dept.hod.department = None
+            dept.hod.department.clear()
             dept.hod.save(update_fields=['department'])
-
         dept.hod       = hod
-        hod.department = dept
+        hod.department.set([dept])
         hod.save(update_fields=['department'])
         dept.save(update_fields=['hod'])
-
         return Response({'message': f'{hod.get_full_name()} assigned as HOD of {dept.code}.'})
 
 
@@ -151,10 +148,8 @@ class AssignTrainerView(APIView):
         except User.DoesNotExist:
             return Response({'error': 'User not found or not a Trainer.'}, status=404)
 
-        trainer.department = dept
-        trainer.save(update_fields=['department'])
+        trainer.department.set([dept])
         return Response({'message': f'{trainer.get_full_name()} assigned to {dept.code}.'})
-
 
 class RemoveTrainerView(APIView):
     """POST /api/departments/<id>/remove-trainer/ — { trainer_id }"""
@@ -165,12 +160,11 @@ class RemoveTrainerView(APIView):
             return Response({'error': 'Permission denied.'}, status=403)
         try:
             trainer = User.objects.get(pk=request.data.get('trainer_id'))
-            trainer.department = None
+            trainer.department.clear()
             trainer.save(update_fields=['department'])
             return Response({'message': f'{trainer.get_full_name()} removed from department.'})
         except User.DoesNotExist:
             return Response({'error': 'Trainer not found.'}, status=404)
-
 
 class AddProgrammeView(APIView):
     """POST /api/departments/<id>/add-programme/ — { programme_id, remove: true/false }"""

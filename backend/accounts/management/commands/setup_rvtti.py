@@ -110,6 +110,8 @@ class Command(BaseCommand):
                 last_name  = account['last_name'],
                 role       = role_obj,
             )
+            user.must_change_password = True
+            user.save(update_fields=['must_change_password'])
             self.stdout.write(f'   ✅ {account["role"]:20} {email}')
             created_count += 1
 

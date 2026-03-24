@@ -168,7 +168,7 @@ class StudentAttendanceSummaryView(APIView):
         rate = round(((present + late) / total * 100), 1) if total > 0 else 100
 
         # Per-unit breakdown
-        from programmes.models import Unit
+        from assessment.models import CDACCUnit as Unit
         unit_breakdown = {}
         for rec in records:
             code = rec.session.unit.code

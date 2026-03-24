@@ -22,7 +22,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     'auditlog',
-    #accounts.apps.AccountsConfig',
+    
     'accounts',      # Use simple name
     'programmes',
     'students',

@@ -12,7 +12,7 @@ class AttendanceInline(admin.TabularInline):
 @admin.register(Session)
 class SessionAdmin(admin.ModelAdmin):
     list_display = ['unit', 'date', 'start_time', 'session_type', 'trainer', 'venue', 'is_cancelled']
-    list_filter = ['session_type', 'date', 'is_cancelled', 'unit__programme']
+    list_filter = ['session_type', 'date', 'is_cancelled', ]
     search_fields = ['unit__name', 'topic', 'trainer__first_name']
     inlines = [AttendanceInline]
 

@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand
-from programmes.models import Department, Programme, Unit
+from programmes.models import Programme
+from accounts.models import Department
 
 
 class Command(BaseCommand):
@@ -103,7 +104,7 @@ class Command(BaseCommand):
 
         for p_data in programmes:
             dept = dept_objs[p_data['dept']]
-            prog, created = Programme.objects.get_or_create(
+            prog, created = Programme.objects.update_or_create(
                 code=p_data['code'],
                 defaults={
                     'name': p_data['name'],

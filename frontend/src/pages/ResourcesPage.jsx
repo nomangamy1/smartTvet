@@ -324,7 +324,7 @@ function CommentItem({ comment: c, onReply, isStaff, resourceId, onRefresh }) {
           <span style={{ ...S.tag(roleColor), fontSize:'0.55rem' }}>{c.role}</span>
           {c.is_answer && <span style={S.tag('#00d4aa')}>✓ Answer</span>}
         </div>
-        <div style={{ display:'flex', gap:6' }}>
+        <div style={{ display:'flex', gap:6 }}>
           <span style={{ fontSize:'0.62rem', color:'#2d4a6e' }}>{new Date(c.created_at).toLocaleDateString('en-KE',{day:'numeric',month:'short'})}</span>
           <button onClick={() => onReply(c.id)} style={{ background:'none', border:'none', cursor:'pointer', fontSize:'0.65rem', color:'#3b82f6' }}>Reply</button>
           {isStaff && <button onClick={() => api.post(`/resources/comments/${c.id}/mark-answer/`).then(onRefresh)} style={{ background:'none', border:'none', cursor:'pointer', fontSize:'0.65rem', color:'#00d4aa' }}>{c.is_answer?'Unmark':'Mark answer'}</button>}

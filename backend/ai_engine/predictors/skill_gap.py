@@ -164,7 +164,7 @@ def get_student_competency_summary(student_profile):
     Used by dashboards and the graduation predictor.
     """
     from competency.models import Assessment
-    from programmes.models import Unit
+    from assessment.models import CDACCUnit as Unit
 
     # Get enrolled programme
     enrollment = student_profile.enrollments.filter(status='ENROLLED').first()

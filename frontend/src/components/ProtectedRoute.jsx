@@ -7,13 +7,13 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
   if (loading) {
     return (
       <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        height: '100vh', background: '#0a0f1e', color: '#00d4aa',
-        fontFamily: 'Syne, sans-serif', fontSize: '1.2rem', letterSpacing: '0.1em'
+        display:'flex', alignItems:'center', justifyContent:'center',
+        height:'100vh', background:'#0a0f1e', color:'#00d4aa',
+        fontFamily:'Syne, sans-serif', fontSize:'1.2rem', letterSpacing:'0.1em'
       }}>
-        <div className="loader">
+        <div>
           <span>SMARTTVET</span>
-          <div style={{ marginTop: 12, fontSize: '0.75rem', color: '#4a5568', letterSpacing: '0.2em' }}>
+          <div style={{ marginTop:12, fontSize:'0.75rem', color:'#4a5568', letterSpacing:'0.2em' }}>
             LOADING SYSTEM...
           </div>
         </div>
@@ -22,6 +22,11 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
   }
 
   if (!user) return <Navigate to="/login" replace />;
+
+  // Force password change before accessing anything
+  if (user.must_change_password) {
+    return <Navigate to="/change-password" replace />;
+  }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return <Navigate to="/unauthorized" replace />;
@@ -32,12 +37,14 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
 
 export const getRoleDashboardPath = (role) => {
   const paths = {
-    PRINCIPAL: '/dashboard/principal',
-    TRAINER: '/dashboard/trainer',
-    STUDENT: '/dashboard/student',
-    REGISTRAR: '/dashboard/registrar',
-    FINANCE_OFFICER: '/dashboard/finance',
-    HOD: '/dashboard/hod',
+    PRINCIPAL:        '/dashboard/principal',
+    DEPUTY_PRINCIPAL: '/dashboard/principal',
+    TRAINER:          '/dashboard/trainer',
+    STUDENT:          '/dashboard/student',
+    REGISTRAR:        '/dashboard/registrar',
+    FINANCE_OFFICER:  '/dashboard/finance',
+    HOD:              '/dashboard/hod',
+    ALUMNI:           '/dashboard/student',
   };
   return paths[role] || '/dashboard/student';
 };

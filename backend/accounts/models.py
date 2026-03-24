@@ -182,3 +182,58 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f"{self.user} — {self.action} at {self.timestamp}"
+
+
+class Notification(models.Model):
+    """
+    In-app notifications for all users.
+    Created by signals when key events happen:
+      - Results posted
+      - Attachment confirmed
+      - Application approved/rejected
+      - Fee payment confirmed
+      - Knowledge contribution approved
+      - Password reset by Principal
+    """
+    TYPES = [
+        ('RESULT',       'Result Posted'),
+        ('ATTACHMENT',   'Attachment Update'),
+        ('APPLICATION',  'Application Update'),
+        ('FEE',          'Fee Payment'),
+        ('KNOWLEDGE',    'Contribution Update'),
+        ('PASSWORD',     'Password Reset'),
+        ('SYSTEM',       'System Notice'),
+        ('ATTENDANCE',   'Attendance Alert'),
+        ('GENERAL',      'General'),
+    ]
+
+    recipient   = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='notifications'
+    )
+    notif_type  = models.CharField(max_length=20, choices=TYPES, default='GENERAL')
+    title       = models.CharField(max_length=200)
+    body        = models.TextField(blank=True)
+    link        = models.CharField(
+        max_length=200, blank=True,
+        help_text='Frontend route to navigate to e.g. /dashboard/student/assessment'
+    )
+    is_read     = models.BooleanField(default=False)
+    created_at  = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'notifications'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.recipient.get_full_name()} — {self.title}"
+
+
+def notify(recipient, title, body='', notif_type='GENERAL', link=''):
+    """Helper — create a notification from anywhere in the codebase."""
+    Notification.objects.create(
+        recipient  = recipient,
+        title      = title,
+        body       = body,
+        notif_type = notif_type,
+        link       = link,
+    )

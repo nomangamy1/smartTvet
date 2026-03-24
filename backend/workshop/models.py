@@ -18,7 +18,7 @@ class Workshop(models.Model):
     name = models.CharField(max_length=150)
     code = models.CharField(max_length=30, unique=True)
     workshop_type = models.CharField(max_length=20, choices=WORKSHOP_TYPES)
-    department = models.ForeignKey('programmes.Department', on_delete=models.SET_NULL, null=True, related_name='workshops')
+    department = models.ForeignKey('accounts.Department', on_delete=models.SET_NULL, null=True, related_name='workshops')
     capacity = models.IntegerField(default=25)
     location = models.CharField(max_length=150, blank=True)
     description = models.TextField(blank=True)

@@ -20,6 +20,7 @@ import FinancePage        from './pages/FinancePage';         // Module 5
 import AssessmentPage     from './pages/AssessmentPage';      // Module 6
 import AnalyticsDashboard from './pages/AnalyticsDashboard';  // Module 7
 import JobsPage           from './pages/JobsPage';            // Module 8
+import ChangePasswordPage from './pages/ChangePasswordPage';
 import KnowledgeHubPage from './pages/KnowledgeHubPage';
 import ResourcesPage    from './pages/ResourcesPage';
 import AttachmentPage from './pages/AttachmentPage';
@@ -43,6 +44,7 @@ export default function App() {
         <Routes>
 
           {/* ── Public routes ──────────────────────────────── */}
+          <Route path="/change-password" element={<ChangePasswordPage />} />
           <Route path="/login"        element={<LoginPage />} />
           <Route path="/unauthorized" element={<Unauthorized />} />
           <Route path="/register"     element={<RegisterPage />} />

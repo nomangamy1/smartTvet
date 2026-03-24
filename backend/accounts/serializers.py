@@ -19,7 +19,8 @@ class UserSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'email', 'first_name', 'last_name',
             'full_name', 'phone', 'role', 'role_name',
-            'profile_photo', 'date_joined', 'is_active'
+            'profile_photo', 'date_joined', 'is_active',
+            'must_change_password', 'department_id'
         ]
         read_only_fields = ['id', 'date_joined']
 
@@ -46,6 +47,9 @@ class SmartTVETTokenSerializer(TokenObtainPairSerializer):
             'role': user.role_name,
             'role_display': str(user.role) if user.role else None,
             'profile_photo': user.profile_photo.url if user.profile_photo else None,
+            'must_change_password': user.must_change_password,
+            'department_name': user.department.name if user.department else None,
+            'department_code': user.department.code if user.department else None,
         }
         return data
 

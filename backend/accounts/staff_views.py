@@ -62,6 +62,8 @@ class StaffListCreateView(APIView):
             last_name  = request.data.get('last_name','').strip(),
             role       = role_obj,
         )
+        user.must_change_password = True
+        user.save(update_fields=['must_change_password'])
 
         # Assign department if provided
         dept_id = request.data.get('department_id')

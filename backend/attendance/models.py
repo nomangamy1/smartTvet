@@ -16,7 +16,7 @@ class Session(models.Model):
     ]
 
     unit = models.ForeignKey(
-        'programmes.Unit', on_delete=models.CASCADE,
+        'assessment.CDACCUnit', on_delete=models.CASCADE,
         related_name='sessions'
     )
     trainer = models.ForeignKey(

@@ -1,5 +1,6 @@
 from rest_framework import generics, permissions
-from .models import Department, Programme
+from .models import Programme
+from accounts.models import Department
 from .serializers import DepartmentSerializer, ProgrammeSerializer, ProgrammeListSerializer
 
 

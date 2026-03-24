@@ -23,6 +23,7 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => { loadUser(); }, [loadUser]);
 
   const login = async (email, password) => {
+    // Returns user data including must_change_password flag
     const res = await authApi.login(email, password);
     localStorage.setItem('access_token', res.data.access);
     localStorage.setItem('refresh_token', res.data.refresh);
