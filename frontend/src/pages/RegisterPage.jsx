@@ -84,7 +84,7 @@ export default function RegisterPage() {
   const COUNTIES = ['Nairobi','Mombasa','Kisumu','Nakuru','Eldoret','Thika','Nyeri','Machakos','Kakamega','Kisii','Meru','Garissa','Kitale','Malindi','Uasin Gishu','Other'];
   const INTAKES  = [['JAN','January'],['MAR','March'],['JUL','July'],['SEP','September']];
 
-  useEffect(() => { api.get('/programmes/').then(r => setProgs(r.data)).catch(()=>{}); }, []);
+  useEffect(() => { api.get('/programmes/').then(r => setProgs(r.data.results || r.data)).catch(()=>{}); }, []);
 
   const validateStep = () => {
     setError('');

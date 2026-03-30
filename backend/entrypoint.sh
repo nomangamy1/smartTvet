@@ -72,7 +72,7 @@ python manage.py seed_departments    && echo "    ✅ Departments"
 python manage.py seed_programmes     && echo "   ✅ Programmes"
 python manage.py seed_competency     && echo "   ✅ Competency units"
 python manage.py seed_workshop       && echo "   ✅ Workshops"
-python manage.py seed_fee_structures && echo "   ✅ Fee structures"
+python manage.py seed_fee_structure && echo "   ✅ Fee structures"
 
 echo ""
 echo "🏫 First-time RVTTI setup..."

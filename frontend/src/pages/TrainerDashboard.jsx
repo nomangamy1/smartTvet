@@ -50,7 +50,7 @@ export default function DashboardLayout({ children, navItems, title, subtitle })
         </div>
 
         <nav style={styles.nav}>
-          {navItems.map((item) => (
+          {navItems?.map((item) => (
             <button
               key={item.path}
               onClick={() => navigate(item.path)}

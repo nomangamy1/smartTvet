@@ -3,7 +3,7 @@ import axios from 'axios';
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000';
 
 const api = axios.create({
-  baseURL: `${API_URL}/api`,
+  baseURL: 'http://localhost:8000/api',
   headers: { 'Content-Type': 'application/json' },
 });
 
@@ -37,11 +37,12 @@ api.interceptors.response.use(
 );
 
 export const authApi = {
-  login: (email, password) => api.post('/auth/login/', { email, password }),
+  login: (email, password) => api.post('/api/auth/login/', { email, password }),
   logout: (refresh) => api.post('/auth/logout/', { refresh }),
   me: () => api.get('/auth/me/'),
   changePassword: (data) => api.post('/auth/change-password/', data),
   auditLogs: () => api.get('/auth/audit-logs/'),
+  getSummary: () => api.get('/auth/dashboard/summary/'),
 };
 
 export default api;

@@ -6,7 +6,7 @@ from .serializers import DepartmentSerializer, ProgrammeSerializer, ProgrammeLis
 
 class ProgrammeListView(generics.ListAPIView):
     """Public endpoint — used in registration dropdown."""
-    queryset = Programme.objects.filter(is_active=True).select_related('department')
+    queryset = Programme.objects.filter(is_active=True).prefetch_related('department')
     serializer_class = ProgrammeListSerializer
     permission_classes = [permissions.AllowAny]
 

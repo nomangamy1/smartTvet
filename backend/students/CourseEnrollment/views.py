@@ -153,3 +153,29 @@ class StudentListView(generics.ListAPIView):
             )
 
         return qs.order_by('-created_at')
+class StudentApprovalView(APIView):
+    """
+    POST /api/students/approve/<admission_number>/
+    Registrar flips student from PENDING to ADMITTED.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, admission_number):
+        if request.user.role.name not in ['REGISTRAR', 'PRINCIPAL']:
+            return Response({'error': 'Unauthorized'}, status=403)
+
+        profile = get_object_or_404(StudentProfile, admission_number=admission_number)
+        
+        # 1. Update Profile Status
+        profile.status = 'ADMITTED'
+        profile.save()
+
+        # 2. Activate the User Account
+        user = profile.user
+        user.is_active = True
+        user.save()
+
+        return Response({
+            'message': f'Student {profile.admission_number} approved and activated.',
+            'status': profile.status
+        })

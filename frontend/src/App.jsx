@@ -11,6 +11,7 @@ import RegisterPage       from './pages/RegisterPage';       // fixed comma → 
 import PrincipalDashboard from './pages/PrincipalDashboard';
 import TrainerDashboard   from './pages/TrainerDashboard';
 import StudentDashboard   from './pages/StudentDashboard';
+import RegistrarDashboard from './pages/RegistrarDashboard';
 
 // ── Feature pages ─────────────────────────────────────────────
 import CompetencyTracker  from './pages/competencyTracker';  // Module 2
@@ -60,13 +61,13 @@ export default function App() {
             element={<ProtectedRoute allowedRoles={['HOD']}><TrainerDashboard /></ProtectedRoute>}
           />
           <Route path="/dashboard/student"
-            element={<ProtectedRoute allowedRoles={['STUDENT', 'ALUMNI']}><StudentDashboard /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['STUDENT', 'ALUMNI', 'PRINCIPAL', 'REGISTRAR', 'HOD']}><StudentDashboard /></ProtectedRoute>}
           />
           <Route path="/dashboard/finance"
             element={<ProtectedRoute allowedRoles={['FINANCE_OFFICER']}><FinancePage /></ProtectedRoute>}
           />
           <Route path="/dashboard/registrar"
-            element={<ProtectedRoute allowedRoles={['REGISTRAR']}><FinancePage /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['REGISTRAR']}><RegistrarDashboard /></ProtectedRoute>}
           />
 
           {/* ── Module 2 — Competency Tracker ──────────────── */}
@@ -107,7 +108,7 @@ export default function App() {
             element={<ProtectedRoute allowedRoles={['FINANCE_OFFICER']}><FinancePage /></ProtectedRoute>}
           />
           <Route path="/dashboard/registrar/finance"
-            element={<ProtectedRoute allowedRoles={['REGISTRAR']}><FinancePage /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['REGISTRAR']}><RegistrarDashboard /></ProtectedRoute>}
           />
           <Route path="/dashboard/principal/finance"
             element={<ProtectedRoute allowedRoles={PRINCIPAL_ROLES}><FinancePage /></ProtectedRoute>}
@@ -115,7 +116,7 @@ export default function App() {
 
           {/* ── Module 6 — CDACC Assessment & Certificates ── */}
           <Route path="/dashboard/student/assessment"
-            element={<ProtectedRoute allowedRoles={['STUDENT', 'ALUMNI']}><AssessmentPage /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['STUDENT', 'ALUMNI', 'PRINCIPAL', 'REGISTRAR', 'HOD']}><AssessmentPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/registrar/assessment"
             element={<ProtectedRoute allowedRoles={MANAGEMENT_ROLES}><AssessmentPage /></ProtectedRoute>}
@@ -149,7 +150,7 @@ export default function App() {
 
           {/* ── Module 8 — Job Matching ────────────────────── */}
           <Route path="/dashboard/student/jobs"
-            element={<ProtectedRoute allowedRoles={['STUDENT', 'ALUMNI']}><JobsPage /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['STUDENT', 'ALUMNI', 'PRINCIPAL', 'REGISTRAR', 'HOD']}><JobsPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/principal/jobs"
             element={<ProtectedRoute allowedRoles={ALL_STAFF}><JobsPage /></ProtectedRoute>}
@@ -169,7 +170,7 @@ export default function App() {
             element={<ProtectedRoute allowedRoles={['STUDENT','ALUMNI']}><AttachmentPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/student/alumni"
-            element={<ProtectedRoute allowedRoles={['STUDENT', 'ALUMNI']}><AlumniPage /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['STUDENT', 'ALUMNI', 'PRINCIPAL', 'REGISTRAR', 'HOD']}><AlumniPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/principal/staff"
             element={<ProtectedRoute allowedRoles={['PRINCIPAL','DEPUTY_PRINCIPAL']}><StaffManagementPage /></ProtectedRoute>}

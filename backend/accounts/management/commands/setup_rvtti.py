@@ -76,11 +76,13 @@ class Command(BaseCommand):
         # ── System Admin (Django superuser) ───────────────────
         admin_email = options['admin_email']
         if not User.objects.filter(email=admin_email).exists():
-            User.objects.create_superuser(
+            User.objects.create_user(
                 email      = admin_email,
                 password   = password,
                 first_name = 'System',
                 last_name  = 'Admin',
+                is_staff   = True,
+                is_superuser = True,
             )
             self.stdout.write(f'   ✅ System Admin:  {admin_email}')
             created_count += 1

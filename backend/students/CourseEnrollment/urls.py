@@ -20,3 +20,9 @@ urlpatterns = [
     path('bulk-activate/',                  BulkActivateView.as_view(),          name='student-bulk-activate'),
     path('stats/',                          StudentStatsView.as_view(),          name='student-stats'),
 ]
+
+# Registrar Approval Route
+from .views import StudentApprovalView
+urlpatterns += [
+    path('approve/<str:admission_number>/', StudentApprovalView.as_view(), name='approve-student'),
+]

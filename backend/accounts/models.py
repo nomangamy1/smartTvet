@@ -40,30 +40,19 @@ class Role(models.Model):
 
 
 class Department(models.Model):
-    """
-    An academic department at RVTTI.
-    Created by the Principal. Links HOD, Trainers, and Programmes.
-    All analytics, attendance, resources auto-scope to this department.
-    """
     name        = models.CharField(max_length=200, unique=True)
-    code        = models.CharField(max_length=20, unique=True, help_text='Short code e.g. EEE, ICT, AUT')
+    code        = models.CharField(max_length=20, unique=True)
     description = models.TextField(blank=True)
-
-    # HOD — one per department
     hod         = models.OneToOneField(
         'User', on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='hod_of_department',
-        limit_choices_to={'role__name': 'HOD'},
     )
-
-    # Programmes that belong to this department
     programmes  = models.ManyToManyField(
         'programmes.Programme',
         blank=True,
         related_name='department',
     )
-
     is_active   = models.BooleanField(default=True)
     created_at  = models.DateTimeField(auto_now_add=True)
     updated_at  = models.DateTimeField(auto_now=True)
@@ -74,12 +63,15 @@ class Department(models.Model):
 
     @property
     def student_count(self):
-        from students.models import StudentProfile
-        programme_ids = self.programmes.values_list('id', flat=True)
-        return StudentProfile.objects.filter(
-            enrollments__programme_id__in=programme_ids,
-            status='ACTIVE'
-        ).distinct().count()
+        try:
+            from students.models import StudentProfile
+            programme_ids = self.programmes.values_list('id', flat=True)
+            return StudentProfile.objects.filter(
+                enrollments__programme_id__in=programme_ids,
+                status='ACTIVE'
+            ).distinct().count()
+        except Exception:
+            return 0
 
     def __str__(self):
         return f"{self.code} — {self.name}"
@@ -106,24 +98,26 @@ class UserManager(BaseUserManager):
 
 
 class User(AbstractBaseUser, PermissionsMixin):
-    email                  = models.EmailField(unique=True)
-    first_name             = models.CharField(max_length=100)
-    last_name              = models.CharField(max_length=100)
-    phone                  = models.CharField(max_length=20, blank=True)
-    role                   = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True, blank=True)
-    department             = models.ForeignKey(
+    email                 = models.EmailField(unique=True)
+    first_name            = models.CharField(max_length=100)
+    last_name             = models.CharField(max_length=100)
+    phone                 = models.CharField(max_length=20, blank=True)
+    role                  = models.ForeignKey(
+        Role, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    department            = models.ForeignKey(
         Department, on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='members',
-        help_text='Department this user belongs to (HOD and Trainers only)',
     )
-    profile_photo          = models.ImageField(upload_to='profiles/', null=True, blank=True)
-    is_active              = models.BooleanField(default=True)
-    is_staff               = models.BooleanField(default=False)
-    date_joined            = models.DateTimeField(default=timezone.now)
-    last_login_ip          = models.GenericIPAddressField(null=True, blank=True)
-    failed_login_attempts  = models.IntegerField(default=0)
-    is_locked              = models.BooleanField(default=False)
+    profile_photo         = models.ImageField(upload_to='profiles/', null=True, blank=True)
+    is_active             = models.BooleanField(default=True)
+    is_staff              = models.BooleanField(default=False)
+    date_joined           = models.DateTimeField(default=timezone.now)
+    last_login_ip         = models.GenericIPAddressField(null=True, blank=True)
+    failed_login_attempts = models.IntegerField(default=0)
+    is_locked             = models.BooleanField(default=False)
+    must_change_password  = models.BooleanField(default=False)
 
     objects = UserManager()
 
@@ -133,9 +127,15 @@ class User(AbstractBaseUser, PermissionsMixin):
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.role})"
 
+    def get_full_name(self):
+        return f"{self.first_name} {self.last_name}".strip()
+
+    def get_short_name(self):
+        return self.first_name
+
     @property
     def full_name(self):
-        return f"{self.first_name} {self.last_name}"
+        return self.get_full_name()
 
     @property
     def role_name(self):
@@ -154,11 +154,11 @@ class User(AbstractBaseUser, PermissionsMixin):
 
 
 class AuditLog(models.Model):
-    ACTION_LOGIN          = 'LOGIN'
-    ACTION_LOGOUT         = 'LOGOUT'
-    ACTION_FAILED_LOGIN   = 'FAILED_LOGIN'
-    ACTION_PASSWORD_CHANGE= 'PASSWORD_CHANGE'
-    ACTION_PROFILE_UPDATE = 'PROFILE_UPDATE'
+    ACTION_LOGIN           = 'LOGIN'
+    ACTION_LOGOUT          = 'LOGOUT'
+    ACTION_FAILED_LOGIN    = 'FAILED_LOGIN'
+    ACTION_PASSWORD_CHANGE = 'PASSWORD_CHANGE'
+    ACTION_PROFILE_UPDATE  = 'PROFILE_UPDATE'
 
     ACTION_CHOICES = [
         (ACTION_LOGIN,           'Login'),
@@ -185,40 +185,25 @@ class AuditLog(models.Model):
 
 
 class Notification(models.Model):
-    """
-    In-app notifications for all users.
-    Created by signals when key events happen:
-      - Results posted
-      - Attachment confirmed
-      - Application approved/rejected
-      - Fee payment confirmed
-      - Knowledge contribution approved
-      - Password reset by Principal
-    """
     TYPES = [
-        ('RESULT',       'Result Posted'),
-        ('ATTACHMENT',   'Attachment Update'),
-        ('APPLICATION',  'Application Update'),
-        ('FEE',          'Fee Payment'),
-        ('KNOWLEDGE',    'Contribution Update'),
-        ('PASSWORD',     'Password Reset'),
-        ('SYSTEM',       'System Notice'),
-        ('ATTENDANCE',   'Attendance Alert'),
-        ('GENERAL',      'General'),
+        ('RESULT',      'Result Posted'),
+        ('ATTACHMENT',  'Attachment Update'),
+        ('APPLICATION', 'Application Update'),
+        ('FEE',         'Fee Payment'),
+        ('KNOWLEDGE',   'Contribution Update'),
+        ('PASSWORD',    'Password Reset'),
+        ('SYSTEM',      'System Notice'),
+        ('ATTENDANCE',  'Attendance Alert'),
+        ('GENERAL',     'General'),
     ]
 
-    recipient   = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name='notifications'
-    )
-    notif_type  = models.CharField(max_length=20, choices=TYPES, default='GENERAL')
-    title       = models.CharField(max_length=200)
-    body        = models.TextField(blank=True)
-    link        = models.CharField(
-        max_length=200, blank=True,
-        help_text='Frontend route to navigate to e.g. /dashboard/student/assessment'
-    )
-    is_read     = models.BooleanField(default=False)
-    created_at  = models.DateTimeField(auto_now_add=True)
+    recipient  = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')
+    notif_type = models.CharField(max_length=20, choices=TYPES, default='GENERAL')
+    title      = models.CharField(max_length=200)
+    body       = models.TextField(blank=True)
+    link       = models.CharField(max_length=200, blank=True)
+    is_read    = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = 'notifications'
@@ -229,11 +214,7 @@ class Notification(models.Model):
 
 
 def notify(recipient, title, body='', notif_type='GENERAL', link=''):
-    """Helper — create a notification from anywhere in the codebase."""
     Notification.objects.create(
-        recipient  = recipient,
-        title      = title,
-        body       = body,
-        notif_type = notif_type,
-        link       = link,
+        recipient=recipient, title=title,
+        body=body, notif_type=notif_type, link=link,
     )

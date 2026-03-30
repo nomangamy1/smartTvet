@@ -61,6 +61,19 @@ class LoginView(TokenObtainPairView):
             user.last_login_ip = get_client_ip(request)
             user.save(update_fields=['failed_login_attempts', 'last_login_ip'])
             log_action(user, AuditLog.ACTION_LOGIN, request)
+            # Inject user data into response
+            response.data['user'] = {
+                'id':                   user.id,
+                'email':                user.email,
+                'first_name':           user.first_name,
+                'last_name':            user.last_name,
+                'full_name':            user.get_full_name(),
+                'role':                 user.role.name if user.role else None,
+                'department_id':        user.department_id,
+                'department_name':      user.department.name if user.department else None,
+                'department_code':      user.department.code if user.department else None,
+                'must_change_password': user.must_change_password,
+            }
         else:
             user.failed_login_attempts += 1
             if user.failed_login_attempts >= 5:
@@ -151,3 +164,33 @@ class AuditLogView(generics.ListAPIView):
             for log in logs
         ]
         return Response(data)
+class DashboardSummaryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        # Only allow Principal, Registrar or Deputy to see global stats
+        if not hasattr(request.user, 'role') or request.user.role.name not in ['PRINCIPAL', 'REGISTRAR', 'DEPUTY_PRINCIPAL']:
+            return Response({"error": "Unauthorized"}, status=status.HTTP_403_FORBIDDEN)
+
+        data = {
+            "total_students": User.objects.filter(role__name='STUDENT').count(),
+            "total_trainers": User.objects.filter(role__name='TRAINER').count(),
+            "total_hods": User.objects.filter(role__name='HOD').count(),
+            "department_stats": [
+                {"name": "ICT", "count": User.objects.filter(department__code='ICT', role__name='STUDENT').count()},
+                {"name": "EEE", "count": User.objects.filter(department__code='EEE', role__name='STUDENT').count()},
+            ],
+            "recent_activities": list(AuditLog.objects.order_by('-timestamp').values('action', 'timestamp')[:5])
+        }
+        return Response(data)
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+from .serializers import UserSerializer
+
+class UserMeView(APIView):
+    permission_classes = [IsAuthenticated]
+    def get(self, request):
+        serializer = UserSerializer(request.user)
+        return Response(serializer.data)
