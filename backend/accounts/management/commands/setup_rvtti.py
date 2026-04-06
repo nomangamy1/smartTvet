@@ -105,7 +105,7 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.ERROR(f'   ❌ Role {account["role"]} not found — run create_roles first'))
                 continue
 
-            User.objects.create_user(
+            user = User.objects.create_user(
                 email      = email,
                 password   = password,
                 first_name = account['first_name'],

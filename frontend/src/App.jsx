@@ -3,40 +3,43 @@ import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 // ── Auth pages ────────────────────────────────────────────────
-import LoginPage          from './pages/LoginPage';
-import Unauthorized       from './pages/Unauthorized';       // fixed casing
-import RegisterPage       from './pages/RegisterPage';       // fixed comma → slash
+import LoginPage from './pages/LoginPage';
+import Unauthorized from './pages/Unauthorized';       // fixed casing
+import RegisterPage from './pages/RegisterPage';       // fixed comma → slash
 
 // ── Role dashboards ───────────────────────────────────────────
 import PrincipalDashboard from './pages/PrincipalDashboard';
-import TrainerDashboard   from './pages/TrainerDashboard';
-import StudentDashboard   from './pages/StudentDashboard';
+import TrainerDashboard from './pages/TrainerDashboard';
+import StudentDashboard from './pages/StudentDashboard';
 import RegistrarDashboard from './pages/RegistrarDashboard';
 
 // ── Feature pages ─────────────────────────────────────────────
-import CompetencyTracker  from './pages/competencyTracker';  // Module 2
-import AttendancePage     from './pages/AttendancePage';      // Module 3
-import WorkshopPage       from './pages/WorkshopPage';        // Module 4
-import FinancePage        from './pages/FinancePage';         // Module 5
-import AssessmentPage     from './pages/AssessmentPage';      // Module 6
+import CompetencyTracker from './pages/competencyTracker';  // Module 2
+import AttendancePage from './pages/AttendancePage';      // Module 3
+import WorkshopPage from './pages/WorkshopPage';        // Module 4
+import FinancePage from './pages/FinancePage';         // Module 5
+import AssessmentPage from './pages/AssessmentPage';      // Module 6
 import AnalyticsDashboard from './pages/AnalyticsDashboard';  // Module 7
-import JobsPage           from './pages/JobsPage';            // Module 8
+import JobsPage from './pages/JobsPage';            // Module 8
 import ChangePasswordPage from './pages/ChangePasswordPage';
 import KnowledgeHubPage from './pages/KnowledgeHubPage';
-import ResourcesPage    from './pages/ResourcesPage';
+import ResourcesPage from './pages/ResourcesPage';
 import AttachmentPage from './pages/AttachmentPage';
-import HODAcademicPage   from './pages/HODAcademicPage';
+import HODAcademicPage from './pages/HODAcademicPage';
 import StaffManagementPage from './pages/StaffManagementPage';
-import DepartmentsPage  from './pages/DepartmentsPage';
-import AlumniPage             from './pages/AlumniPage';
+import DepartmentsPage from './pages/DepartmentsPage';
+import AlumniPage from './pages/AlumniPage';
 import ApplicationReviewPage from './pages/ApplicationReviewPage';          // Module 9 — fixed casing
+import PrincipalStudentsPage from './pages/PrincipalStudentsPage';          // Principal detail pages
+import PrincipalTrainersPage from './pages/PrincipalTrainersPage';
+import PrincipalAuditLogPage from './pages/PrincipalAuditLogPage';
 
 // ── Role shorthands ───────────────────────────────────────────
-const PRINCIPAL_ROLES  = ['PRINCIPAL', 'DEPUTY_PRINCIPAL'];
+const PRINCIPAL_ROLES = ['PRINCIPAL', 'DEPUTY_PRINCIPAL'];
 const MANAGEMENT_ROLES = ['PRINCIPAL', 'DEPUTY_PRINCIPAL', 'REGISTRAR'];
-const STAFF_ROLES      = ['PRINCIPAL', 'DEPUTY_PRINCIPAL', 'HOD', 'TRAINER', 'REGISTRAR'];
-const FINANCE_ROLES    = ['PRINCIPAL', 'DEPUTY_PRINCIPAL', 'FINANCE_OFFICER', 'REGISTRAR'];
-const ALL_STAFF        = ['PRINCIPAL', 'DEPUTY_PRINCIPAL', 'HOD', 'TRAINER', 'REGISTRAR', 'FINANCE_OFFICER'];
+const STAFF_ROLES = ['PRINCIPAL', 'DEPUTY_PRINCIPAL', 'HOD', 'TRAINER', 'REGISTRAR'];
+const FINANCE_ROLES = ['PRINCIPAL', 'DEPUTY_PRINCIPAL', 'FINANCE_OFFICER', 'REGISTRAR'];
+const ALL_STAFF = ['PRINCIPAL', 'DEPUTY_PRINCIPAL', 'HOD', 'TRAINER', 'REGISTRAR', 'FINANCE_OFFICER'];
 
 export default function App() {
   return (
@@ -46,9 +49,9 @@ export default function App() {
 
           {/* ── Public routes ──────────────────────────────── */}
           <Route path="/change-password" element={<ChangePasswordPage />} />
-          <Route path="/login"        element={<LoginPage />} />
+          <Route path="/login" element={<LoginPage />} />
           <Route path="/unauthorized" element={<Unauthorized />} />
-          <Route path="/register"     element={<RegisterPage />} />
+          <Route path="/register" element={<RegisterPage />} />
 
           {/* ── Role landing dashboards ────────────────────── */}
           <Route path="/dashboard/principal"
@@ -133,13 +136,13 @@ export default function App() {
             element={<ProtectedRoute allowedRoles={PRINCIPAL_ROLES}><AnalyticsDashboard /></ProtectedRoute>}
           />
           <Route path="/dashboard/trainer/knowledge"
-            element={<ProtectedRoute allowedRoles={['HOD','TRAINER','PRINCIPAL','DEPUTY_PRINCIPAL']}><KnowledgeHubPage /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['HOD', 'TRAINER', 'PRINCIPAL', 'DEPUTY_PRINCIPAL']}><KnowledgeHubPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/trainer/resources"
-            element={<ProtectedRoute allowedRoles={['HOD','TRAINER','PRINCIPAL','DEPUTY_PRINCIPAL']}><ResourcesPage /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['HOD', 'TRAINER', 'PRINCIPAL', 'DEPUTY_PRINCIPAL']}><ResourcesPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/hod/attachment"
-            element={<ProtectedRoute allowedRoles={['HOD','TRAINER','REGISTRAR','PRINCIPAL','DEPUTY_PRINCIPAL']}><AttachmentPage /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['HOD', 'TRAINER', 'REGISTRAR', 'PRINCIPAL', 'DEPUTY_PRINCIPAL']}><AttachmentPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/hod/academic"
             element={<ProtectedRoute allowedRoles={['HOD']}><HODAcademicPage /></ProtectedRoute>}
@@ -161,36 +164,45 @@ export default function App() {
 
           {/* ── Module 9 — Alumni ──────────────────────────── */}
           <Route path="/dashboard/student/knowledge"
-            element={<ProtectedRoute allowedRoles={['STUDENT','ALUMNI']}><KnowledgeHubPage /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['STUDENT', 'ALUMNI']}><KnowledgeHubPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/student/resources"
-            element={<ProtectedRoute allowedRoles={['STUDENT','ALUMNI']}><ResourcesPage /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['STUDENT', 'ALUMNI']}><ResourcesPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/student/attachment"
-            element={<ProtectedRoute allowedRoles={['STUDENT','ALUMNI']}><AttachmentPage /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['STUDENT', 'ALUMNI']}><AttachmentPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/student/alumni"
             element={<ProtectedRoute allowedRoles={['STUDENT', 'ALUMNI', 'PRINCIPAL', 'REGISTRAR', 'HOD']}><AlumniPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/principal/staff"
-            element={<ProtectedRoute allowedRoles={['PRINCIPAL','DEPUTY_PRINCIPAL']}><StaffManagementPage /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['PRINCIPAL', 'DEPUTY_PRINCIPAL']}><StaffManagementPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/principal/departments"
-            element={<ProtectedRoute allowedRoles={['PRINCIPAL','DEPUTY_PRINCIPAL']}><DepartmentsPage /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['PRINCIPAL', 'DEPUTY_PRINCIPAL']}><DepartmentsPage /></ProtectedRoute>}
+          />
+          <Route path="/dashboard/principal/students"
+            element={<ProtectedRoute allowedRoles={PRINCIPAL_ROLES}><PrincipalStudentsPage /></ProtectedRoute>}
+          />
+          <Route path="/dashboard/principal/trainers"
+            element={<ProtectedRoute allowedRoles={PRINCIPAL_ROLES}><PrincipalTrainersPage /></ProtectedRoute>}
+          />
+          <Route path="/dashboard/principal/audit"
+            element={<ProtectedRoute allowedRoles={PRINCIPAL_ROLES}><PrincipalAuditLogPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/principal/alumni"
             element={<ProtectedRoute allowedRoles={PRINCIPAL_ROLES}><AlumniPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/registrar/applications"
-            element={<ProtectedRoute allowedRoles={['REGISTRAR','PRINCIPAL','DEPUTY_PRINCIPAL']}><ApplicationReviewPage /></ProtectedRoute>}
+            element={<ProtectedRoute allowedRoles={['REGISTRAR', 'PRINCIPAL', 'DEPUTY_PRINCIPAL']}><ApplicationReviewPage /></ProtectedRoute>}
           />
           <Route path="/dashboard/registrar/alumni"
             element={<ProtectedRoute allowedRoles={['REGISTRAR']}><AlumniPage /></ProtectedRoute>}
           />
 
           {/* ── Fallbacks ──────────────────────────────────── */}
-          <Route path="/"  element={<Navigate to="/login" replace />} />
-          <Route path="*"  element={<Navigate to="/login" replace />} />
+          <Route path="/" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
 
         </Routes>
       </BrowserRouter>
