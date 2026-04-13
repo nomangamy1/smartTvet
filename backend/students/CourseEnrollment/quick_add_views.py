@@ -29,6 +29,10 @@ class QuickAddStudentView(APIView):
             programme = Programme.objects.get(pk=data.get('programme_id'))
         except Programme.DoesNotExist:
             return Response({'error': 'Invalid programme.'}, status=400)
+        # Scope check for HOD
+        if _role(request.user) == 'HOD':
+            if not request.user.department or programme not in request.user.department.programmes.all():
+                return Response({'error': 'You can only add students to programmes in your department.'}, status=403)
         try:
             role_obj = Role.objects.get(name='STUDENT')
         except Exception:

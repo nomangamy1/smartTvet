@@ -770,7 +770,7 @@ function CollectionReportsView() {
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:14 }}>
         <div style={S.card}>
           <div style={S.title}>Student Status</div>
-          {Object.entries(data.status_breakdown).map(([s, count]) => (
+          {Object.entries(data.status_breakdown || {}).map(([s, count]) => (
             <div key={s} style={{ display:'flex', justifyContent:'space-between', padding:'6px 0', borderBottom:'1px solid #0a1220' }}>
               <span style={S.tag(STATUS_COLOR[s]||'#4a6080')}>{s}</span>
               <span style={{ color:'#fff', fontWeight:700 }}>{count}</span>
@@ -779,7 +779,7 @@ function CollectionReportsView() {
         </div>
         <div style={S.card}>
           <div style={S.title}>Collections by Method</div>
-          {Object.entries(data.method_breakdown).map(([m, total]) => (
+          {Object.entries(data.method_breakdown || {}).map(([m, total]) => (
             <div key={m} style={{ display:'flex', justifyContent:'space-between', padding:'6px 0', borderBottom:'1px solid #0a1220' }}>
               <span style={{ fontSize:'0.75rem', color:'#94a3b8' }}>{m.replace(/_/g,' ')}</span>
               <span style={{ color:METHOD_COLOR[m]||'#fff', fontWeight:700 }}>KES {parseFloat(total).toLocaleString()}</span>

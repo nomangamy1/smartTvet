@@ -128,6 +128,13 @@ class FullRegistrationView(APIView):
             academic_year = f"{current_year}/{current_year + 1}",
         )
 
+        # Run AI placement for transparency and to surface recommendation on the frontend
+        try:
+            from ai_engine.predictors.course_placement import run_placement
+            ai_result = run_placement(kcse_mean_grade=data.get('kcse_mean_grade',''), kcse_points=data.get('kcse_points'), areas_of_interest=data.get('areas_of_interest',''))
+        except Exception:
+            ai_result = None
+
         # Save next of kin if provided
         if data.get('kin_name') and data.get('kin_phone'):
             from students.Profiling.models import NextOfKin
@@ -173,6 +180,7 @@ class FullRegistrationView(APIView):
             'docs_uploaded': docs_saved,
             'docs_complete': docs_status['complete'],
             'docs_missing':  docs_status['missing'],
+            'ai_recommendation': ai_result,
         }, status=status.HTTP_201_CREATED)
 
 
@@ -258,14 +266,55 @@ class ApproveApplicationView(APIView):
     def post(self, request, pk):
         if _role(request.user) not in ('REGISTRAR','PRINCIPAL','DEPUTY_PRINCIPAL'):
             return Response({'error': 'Permission denied.'}, status=403)
+        from accounts.models import notify
         from students.Profiling.models import StudentProfile
+
         student = get_object_or_404(StudentProfile, pk=pk)
         if student.status == 'ACTIVE':
             return Response({'error': 'Student is already active.'}, status=400)
-        student.documents.filter(status='PENDING').update(status='APPROVED', reviewed_at=timezone.now(), reviewed_by=request.user)
+
+        amount = request.data.get('registration_fee')
+        if not amount:
+            return Response({'error': 'registration_fee is required.'}, status=400)
+
+        student.documents.filter(status='PENDING').update(
+            status='APPROVED', reviewed_at=timezone.now(), reviewed_by=request.user
+        )
         student.status = 'ACTIVE'
         student.save(update_fields=['status'])
-        return Response({'message': f'{student.user.get_full_name()} approved and activated.', 'admission_number': student.admission_number, 'status': 'ACTIVE'})
+
+        user = student.user
+        user.is_active = True
+        user.save(update_fields=['is_active'])
+
+        # Create StudentLedger and Payment
+        from finance.models import StudentLedger, Payment
+        ledger = StudentLedger.objects.create(student=student)
+        Payment.objects.create(
+            ledger=ledger,
+            amount=amount,
+            status='VERIFIED',
+            payment_method='BANK_TRANSFER',
+            payment_source='MANUAL',
+            recorded_by=request.user,
+            verified_by=request.user,
+            account_reference=student.admission_number,
+            notes='Registration fee confirmed during approval'
+        )
+
+        notify(
+            recipient=user,
+            title='Application approved',
+            body=f'Congratulations {student.user.get_full_name()}, your application has been approved and your admission number is {student.admission_number}.',
+            notif_type='APPLICATION',
+            link='/dashboard/student',
+        )
+
+        return Response({
+            'message': f'{student.user.get_full_name()} approved and activated.',
+            'admission_number': student.admission_number,
+            'status': 'ACTIVE'
+        })
 
 
 class RejectApplicationView(APIView):
@@ -274,7 +323,9 @@ class RejectApplicationView(APIView):
     def post(self, request, pk):
         if _role(request.user) not in ('REGISTRAR','PRINCIPAL','DEPUTY_PRINCIPAL'):
             return Response({'error': 'Permission denied.'}, status=403)
+        from accounts.models import notify
         from students.Profiling.models import StudentProfile
+
         student  = get_object_or_404(StudentProfile, pk=pk)
         reason   = request.data.get('reason','Application incomplete. Please resubmit required documents.')
         doc_types= request.data.get('rejected_docs',[])
@@ -282,4 +333,13 @@ class RejectApplicationView(APIView):
         qs.update(status='REJECTED', rejection_reason=reason, reviewed_at=timezone.now(), reviewed_by=request.user)
         student.status = 'PENDING'
         student.save(update_fields=['status'])
+
+        notify(
+            recipient=student.user,
+            title='Application returned for corrections',
+            body=f'Your application has been returned: {reason}',
+            notif_type='APPLICATION',
+            link='/register',
+        )
+
         return Response({'message': f'Application returned to {student.user.get_full_name()} for corrections.', 'reason': reason})

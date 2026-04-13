@@ -194,3 +194,11 @@ class UserMeView(APIView):
     def get(self, request):
         serializer = UserSerializer(request.user)
         return Response(serializer.data)
+
+class NotificationsView(APIView):
+    def get(self, request):
+        return Response([], status=200)
+
+class AuditLogView(APIView):
+    def get(self, request):
+        return Response([], status=200)

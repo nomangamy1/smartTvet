@@ -239,14 +239,24 @@ class StudentListSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(source='user.full_name', read_only=True)
     email = serializers.CharField(source='user.email', read_only=True)
     programme = serializers.SerializerMethodField()
+    programme_name = serializers.SerializerMethodField()
+    programme_code = serializers.SerializerMethodField()
 
     class Meta:
         model = StudentProfile
         fields = [
             'id', 'admission_number', 'full_name', 'email',
-            'gender', 'county', 'status', 'intake_month','intake_year', 'programme', 'created_at'
+            'gender', 'county', 'status', 'intake_month','intake_year', 'programme', 'programme_name', 'programme_code', 'created_at'
         ]
 
     def get_programme(self, obj):
         enrollment = obj.enrollments.filter(status='ENROLLED').first()
         return enrollment.programme.name if enrollment else None
+
+    def get_programme_name(self, obj):
+        enrollment = obj.enrollments.filter(status='ENROLLED').select_related('programme').first()
+        return enrollment.programme.name if enrollment else None
+
+    def get_programme_code(self, obj):
+        enrollment = obj.enrollments.filter(status='ENROLLED').select_related('programme').first()
+        return enrollment.programme.code if enrollment else None

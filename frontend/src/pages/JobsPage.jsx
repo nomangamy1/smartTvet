@@ -643,7 +643,7 @@ function StaffModulesView() {
                 <select value={form.programme} onChange={e => { set('programme',e.target.value); loadUnits(e.target.value); }}
                   style={{ background:'#080e1c', border:'1px solid #1e2d40', borderRadius:8, padding:'10px 14px', color:'#fff', fontSize:'0.83rem', width:'100%' }}>
                   <option value=''>Select programme...</option>
-                  {programmes.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
+                  {(programmes || []).map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
                 </select>
               </div>
               <div style={{ display:'grid', gridTemplateColumns:'1fr 2fr', gap:12 }}>

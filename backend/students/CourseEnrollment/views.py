@@ -126,6 +126,7 @@ class StudentListView(generics.ListAPIView):
     """
     GET /api/students/
     Staff only — paginated list of all students.
+    HOD/TRAINER see only students in their department's programmes.
     """
     serializer_class = StudentListSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -136,6 +137,11 @@ class StudentListView(generics.ListAPIView):
             return StudentProfile.objects.none()
 
         qs = StudentProfile.objects.select_related('user').prefetch_related('enrollments__programme')
+
+        # Department scoping for HOD/TRAINER
+        if user.role.name in ['HOD', 'TRAINER'] and user.department:
+            dept_progs = user.department.programmes.values_list('id', flat=True)
+            qs = qs.filter(enrollments__programme_id__in=dept_progs).distinct()
 
         # Filtering
         status_filter = self.request.query_params.get('status')

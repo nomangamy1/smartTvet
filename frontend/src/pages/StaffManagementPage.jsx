@@ -84,7 +84,7 @@ function AllStaff() {
 
   const load = () => {
     api.get('/auth/staff/').then(r => setStaff(r.data)).catch(() => {}).finally(() => setLoading(false));
-    api.get('/auth/departments/').then(r => setDepts(r.data)).catch(() => {});
+    api.get('/programmes/departments/').then(r => setDepts(r.data)).catch(() => {});
   };
   useEffect(() => { load(); }, []);
 
@@ -183,7 +183,7 @@ function AddStaffForm() {
   const set = (k,v) => setForm(f=>({...f,[k]:v}));
 
   useEffect(() => {
-    api.get('/auth/departments/').then(r => setDepts(r.data)).catch(()=>{});
+    api.get('/programmes/departments/').then(r => setDepts(r.data)).catch(()=>{});
   }, []);
 
   const needsDept = ['HOD','TRAINER'].includes(form.role);

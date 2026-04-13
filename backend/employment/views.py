@@ -24,6 +24,7 @@ Key logic:
 from rest_framework.views import APIView
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
+from rest_framework.parsers import MultiPartParser, FormParser
 from django.utils import timezone
 import requests
 import json
@@ -31,6 +32,7 @@ import json
 from .models import (
     ProgrammeModule, StudentModuleProgress,
     ModuleJobRecommendation, JobApplication, EmploymentOutcome,
+    StudentSelfReportedResult, StudentModuleDeclaration,
 )
 
 
@@ -38,10 +40,134 @@ def _role(user):
     return getattr(user.role, 'name', None)
 
 
+def _get_student(user):
+    from students.models import StudentProfile
+    try:
+        return StudentProfile.objects.get(user=user)
+    except Exception:
+        return None
+
+
 class CanManageModules(permissions.BasePermission):
     ALLOWED = ['PRINCIPAL', 'DEPUTY_PRINCIPAL', 'HOD', 'TRAINER', 'REGISTRAR']
     def has_permission(self, request, view):
         return request.user.is_authenticated and _role(request.user) in self.ALLOWED
+
+
+class DeclareModuleUnitsView(APIView):
+    """POST /api/employment/modules/declare/ — Student declares units at module start"""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        student = _get_student(request)
+        if not student:
+            return Response({'error': 'Student profile not found.'}, status=404)
+
+        module_id = request.data.get('module_id')
+        unit_ids = request.data.get('unit_ids', [])
+        if not module_id or not unit_ids:
+            return Response({'error': 'module_id and unit_ids required.'}, status=400)
+
+        try:
+            module = ProgrammeModule.objects.get(pk=module_id)
+        except ProgrammeModule.DoesNotExist:
+            return Response({'error': 'Module not found.'}, status=404)
+
+        # Check if module matches student's intake
+        if student.intake_year != module.intake_year or student.intake_month != module.intake_month:
+            return Response({'error': 'This module is not for your intake class.'}, status=400)
+
+        # Check if units are part of the module
+        module_unit_ids = set(module.units.values_list('id', flat=True))
+        if not set(unit_ids).issubset(module_unit_ids):
+            return Response({'error': 'Some units are not part of this module.'}, status=400)
+
+        # Check if declaration already exists
+        declaration, created = StudentModuleDeclaration.objects.get_or_create(
+            student=student, module=module
+        )
+        declaration.declared_units.set(unit_ids)
+        declaration.save()
+
+        return Response({
+            'message': 'Units declared successfully.',
+            'declared_units': len(unit_ids),
+        })
+
+
+class SubmitModuleResultsView(APIView):
+    """POST /api/employment/modules/submit-results/ — Student submits CDACC transcript"""
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        student = _get_student(request)
+        if not student:
+            return Response({'error': 'Student profile not found.'}, status=404)
+
+        module_id = request.data.get('module_id')
+        transcript_file = request.FILES.get('transcript')
+        if not module_id or not transcript_file:
+            return Response({'error': 'module_id and transcript file required.'}, status=400)
+
+        try:
+            module = ProgrammeModule.objects.get(pk=module_id)
+        except ProgrammeModule.DoesNotExist:
+            return Response({'error': 'Module not found.'}, status=404)
+
+        # Check if module matches student's intake
+        if student.intake_year != module.intake_year or student.intake_month != module.intake_month:
+            return Response({'error': 'This module is not for your intake class.'}, status=400)
+
+        result, created = StudentSelfReportedResult.objects.update_or_create(
+            student=student, module=module,
+            defaults={
+                'transcript_scan': transcript_file,
+                'status': 'PENDING',
+            }
+        )
+
+        return Response({
+            'message': f'Transcript submitted for verification.',
+            'result_id': result.id,
+        })
+
+
+class VerifyModuleResultsView(APIView):
+    """POST /api/employment/modules/verify-results/ — HOD/Trainer verifies transcript"""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        if _role(request.user) not in ('HOD', 'TRAINER', 'DEPARTMENT_ADMIN', 'PRINCIPAL'):
+            return Response({'error': 'Permission denied.'}, status=403)
+
+        result_id = request.data.get('result_id')
+        action = request.data.get('action')  # 'verify' or 'reject'
+        notes = request.data.get('notes', '')
+
+        try:
+            result = StudentSelfReportedResult.objects.get(pk=result_id)
+        except StudentSelfReportedResult.DoesNotExist:
+            return Response({'error': 'Transcript not found.'}, status=404)
+
+        if action == 'verify':
+            result.status = 'VERIFIED'
+            result.reviewed_by = request.user
+            result.reviewed_at = timezone.now()
+            result.review_notes = notes
+            result.save()
+            message = 'Transcript verified.'
+        elif action == 'reject':
+            result.status = 'REJECTED'
+            result.reviewed_by = request.user
+            result.reviewed_at = timezone.now()
+            result.review_notes = notes
+            result.save()
+            message = 'Transcript rejected.'
+        else:
+            return Response({'error': 'Invalid action.'}, status=400)
+
+        return Response({'message': message})
 
 
 # ── Module progress engine ────────────────────────────────────
@@ -80,11 +206,11 @@ def _recompute_module_progress(student):
         # Count passed units for this student in this module
         passed = 0
         for unit in module_units:
-            # Best grade across all series
-            best = student.cdacc_results.filter(
-                unit=unit, is_passing=True
-            ).first()
-            if best:
+            # Check verified self-reported results
+            verified_result = StudentSelfReportedResult.objects.filter(
+                student=student, module=module, unit=unit, status='VERIFIED', grade__in=['D', 'C', 'P']
+            ).exists()
+            if verified_result:
                 passed += 1
 
         progress, created = StudentModuleProgress.objects.get_or_create(

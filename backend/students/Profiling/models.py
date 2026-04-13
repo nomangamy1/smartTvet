@@ -43,6 +43,7 @@ class StudentProfile(models.Model):
         'accounts.User', on_delete=models.CASCADE, related_name='student_profile'
     )
     admission_number = models.CharField(max_length=20, unique=True, null=True, blank=True)
+    intake_term = models.CharField(max_length=50, null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
 
     date_of_birth         = models.DateField()
@@ -82,6 +83,9 @@ class StudentProfile(models.Model):
     )
     ai_placement_confidence = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     ai_placement_reason     = models.TextField(blank=True)
+
+    # Verified credentials based on official results
+    verified_competencies   = models.JSONField(default=list, help_text='List of verified competency badges earned')
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -6,6 +6,7 @@ from .views import (
     ProgrammeModuleListCreateView, ProgrammeModuleDetailView,
     MyApplicationsView, SaveJobView, UpdateApplicationView,
     AllApplicationsView, EmploymentOutcomeListCreateView,
+    DeclareModuleUnitsView, SubmitModuleResultsView, VerifyModuleResultsView,
 )
 
 urlpatterns = [
@@ -18,8 +19,10 @@ urlpatterns = [
     path('save-job/',                               SaveJobView.as_view(),                        name='save-job'),
     path('applications/<int:pk>/update/',           UpdateApplicationView.as_view(),              name='app-update'),
 
-    # ── Recompute (called from assessment after result entry) ─
-    path('recompute/',                              RecomputeProgressView.as_view(),              name='recompute'),
+    # ── New Module Workflow ───────────────────────────────
+    path('modules/declare/',                        DeclareModuleUnitsView.as_view(),             name='declare-units'),
+    path('modules/submit-results/',                 SubmitModuleResultsView.as_view(),            name='submit-results'),
+    path('modules/verify-results/',                 VerifyModuleResultsView.as_view(),            name='verify-results'),
 
     # ── Staff ─────────────────────────────────────────────────
     path('modules/',                                ProgrammeModuleListCreateView.as_view(),      name='modules'),

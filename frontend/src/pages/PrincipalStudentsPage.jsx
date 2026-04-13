@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import DashboardLayout from '../components/DashboardLayout';
-import { authApi as api } from '../api';
-
+import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import DashboardLayout from "../components/DashboardLayout";
+import api from "../api";
+ 
 const S = {
-  card: { background:'#080e1c', border:'1px solid #111e30', borderRadius:12, padding:18, marginBottom:12 },
-  table: { width:'100%', borderCollapse:'collapse', fontSize:'0.85rem' },
-  th: { textAlign:'left', padding:10, borderBottom:'1px solid #111e30', fontWeight:700, color:'#a78bfa' },
-  td: { padding:10, borderBottom:'1px solid #111e30', color:'#cbd5e1' },
-  badge: (color) => ({ display:'inline-block', padding:'4px 12px', borderRadius:4, fontSize:'0.75rem', fontWeight:700, background:`${color}20`, color })
+  table: { width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' },
+  th: { textAlign: 'left', padding: 10, borderBottom: '1px solid #111e30', fontWeight: 700, color: '#a78bfa' },
+  td: { padding: 10, borderBottom: '1px solid #111e30', color: '#cbd5e1' },
+  badge: (color) => ({ display: 'inline-block', padding: '4px 12px', borderRadius: 4, fontSize: '0.75rem', fontWeight: 700, background: `${color}20`, color })
 };
 
 export default function PrincipalStudentsPage() {
@@ -56,7 +55,7 @@ export default function PrincipalStudentsPage() {
                     <td style={S.td}>{s.admission_number || s.id}</td>
                     <td style={S.td}>{s.full_name || s.first_name}</td>
                     <td style={S.td}>{s.email}</td>
-                    <td style={S.td}>{s.programme_name || '—'}</td>
+                    <td style={S.td}>{s.programme_name || s.programme || '—'}</td>
                     <td style={S.td}><span style={S.badge('#00d4aa')}>{s.status || 'ACTIVE'}</span></td>
                   </tr>
                 ))}

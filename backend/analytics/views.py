@@ -57,9 +57,9 @@ class EnrolmentTrendsView(APIView):
     permission_classes = [CanViewAnalytics]
 
     def get(self, request):
-        from students.models import StudentProfile, Enrollment
+        from students.models import StudentProfile
+        from students.Profiling.models import Enrollment
         from programmes.models import Programme
-
         dept_id = _dept_filter(request.user)
 
         # Base queryset
@@ -94,7 +94,7 @@ class EnrolmentTrendsView(APIView):
 
         # Gender split
         gender_split = dict(
-            qs.values_list('user__gender').annotate(c=Count('id'))
+            qs.values_list('gender').annotate(c=Count('id'))
         )
 
         # Month labels

@@ -597,7 +597,7 @@ function ProgrammeStats() {
   if (loading || !data) return <div style={S.empty}>{loading ? 'Loading...' : 'No data.'}</div>;
   return (
     <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
-      {data.programmes.map(p => {
+      {(data.programmes || []) .map(p => {
         const rateColor = p.employment_rate == null ? '#4a6080' : p.employment_rate >= 70 ? '#00d4aa' : p.employment_rate >= 50 ? '#f59e0b' : '#ef4444';
         return (
           <div key={p.programme_code} style={{ ...S.card, borderLeft:`3px solid ${rateColor}` }}>
@@ -764,7 +764,7 @@ function StaffAlumniList({ embedded = false }) {
     if (filter.year)              params.append('year', filter.year);
     if (filter.employment_status) params.append('employment_status', filter.employment_status);
     setLoading(true);
-    api.get(`/alumni/?${params}`).then(r => setAlumni(r.data)).finally(() => setLoading(false));
+    api.get(`/alumni/?${params}`).then(r => setAlumni(r.data.alumni || r.data)).finally(() => setLoading(false));
   };
 
   useEffect(() => { api.get('/programmes/').then(r => setProgs(r.data)); }, []);
@@ -780,7 +780,7 @@ function StaffAlumniList({ embedded = false }) {
       <div style={{ display:'flex', gap:10, marginBottom:16, flexWrap:'wrap' }}>
         <select value={filter.programme} onChange={e => setFilter(f=>({...f,programme:e.target.value}))} style={{ ...S.sel, maxWidth:200 }}>
           <option value=''>All Programmes</option>
-          {programmes.map(p => <option key={p.id} value={p.id}>{p.code}</option>)}
+          {((data?.programmes || data) || []).map(p => <option key={p.id} value={p.id}>{p.code}</option>)}
         </select>
         <select value={filter.year} onChange={e => setFilter(f=>({...f,year:e.target.value}))} style={{ ...S.sel, maxWidth:130 }}>
           <option value=''>All Years</option>
@@ -793,7 +793,7 @@ function StaffAlumniList({ embedded = false }) {
       </div>
       {loading ? <div style={S.empty}>Loading alumni...</div> : alumni.length === 0 ? <div style={S.empty}>No alumni found.</div> : (
         <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
-          {alumni.map(a => (
+          {alumni?.map(a => (
             <div key={a.id} style={{ ...S.card, borderLeft:`3px solid ${EMP_COLOR[a.employment_status||'']}`, padding:'12px 20px' }}>
               <div style={{ display:'flex', justifyContent:'space-between', flexWrap:'wrap', gap:10 }}>
                 <div>

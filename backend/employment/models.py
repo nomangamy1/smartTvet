@@ -59,16 +59,145 @@ class ProgrammeModule(models.Model):
         blank=True,
         help_text='Comma-separated skills this module teaches. Used by AI for job search.'
     )
+    # Specific to intake/class
+    intake_year     = models.IntegerField(help_text='e.g. 2023 for CCSB23S')
+    intake_month    = models.CharField(max_length=3, choices=[
+        ('JAN', 'January'), ('MAR', 'March'), ('JUL', 'July'), ('SEP', 'September')
+    ], help_text='Intake month for this class')
+    # Module timeline
+    start_date      = models.DateField(null=True, blank=True, help_text='When the module officially starts')
+    end_date        = models.DateField(null=True, blank=True, help_text='When syllabus coverage should be complete')
+    exam_deadline   = models.DateField(null=True, blank=True, help_text='Deadline for submitting exam results')
     is_active       = models.BooleanField(default=True)
     created_at      = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.programme.code} — Module {self.module_number}: {self.module_name}"
+        intake_label = f"{self.get_intake_month_display()} {self.intake_year}"
+        return f"{self.programme.code} — Module {self.module_number}: {self.module_name} ({intake_label})"
 
     class Meta:
         db_table        = 'programme_modules'
-        unique_together = ('programme', 'module_number')
-        ordering        = ['programme', 'module_number']
+        unique_together = ('programme', 'module_number', 'intake_year', 'intake_month')
+        ordering        = ['programme', 'intake_year', 'intake_month', 'module_number']
+
+
+# ── Module Schedule ───────────────────────────────────────────
+
+class ModuleSchedule(models.Model):
+    """
+    Schedules a ProgrammeModule for a specific class/intake.
+    HOD sets start_date, end_date, exam_deadline for each class.
+    """
+    module          = models.ForeignKey(
+        ProgrammeModule,
+        on_delete=models.CASCADE,
+        related_name='schedules',
+    )
+    class_code      = models.CharField(
+        max_length=20,
+        help_text='e.g. CCSB23S (Computer Science Batch 2023 September)'
+    )
+    intake_year     = models.IntegerField()
+    intake_month    = models.CharField(max_length=3, choices=[
+        ('JAN', 'January'), ('MAR', 'March'), ('JUL', 'July'), ('SEP', 'September')
+    ])
+    start_date      = models.DateField()
+    end_date        = models.DateField()
+    exam_deadline   = models.DateField()
+    assigned_units  = models.ManyToManyField(
+        'assessment.CDACCUnit',
+        related_name='module_schedules',
+        help_text='Units assigned to this class for this module'
+    )
+    created_by      = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL, null=True,
+        related_name='created_schedules'
+    )
+    created_at      = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.module} | {self.class_code} | {self.start_date}"
+
+    class Meta:
+        db_table = 'module_schedules'
+        unique_together = ('module', 'class_code')
+
+
+# ── Student Module Declaration ────────────────────────────────
+
+class StudentModuleDeclaration(models.Model):
+    """
+    At the start of a module, student declares which units they will take.
+    Must match the assigned_units for their class schedule.
+    """
+    student         = models.ForeignKey(
+        'students.StudentProfile',
+        on_delete=models.CASCADE,
+        related_name='module_declarations',
+    )
+    schedule        = models.ForeignKey(
+        ModuleSchedule,
+        on_delete=models.CASCADE,
+        related_name='student_declarations',
+    )
+    declared_units  = models.ManyToManyField(
+        'assessment.CDACCUnit',
+        related_name='student_declarations',
+        help_text='Units the student declares they will take in this module'
+    )
+    declared_at     = models.DateTimeField(auto_now_add=True)
+    is_locked       = models.BooleanField(default=False, help_text='Locked after exam deadline')
+
+    def __str__(self):
+        return f"{self.student.admission_number} declared {self.declared_units.count()} units for {self.schedule}"
+
+    class Meta:
+        db_table        = 'student_module_declarations'
+        unique_together = ('student', 'schedule')
+
+
+# ── Student Self-Reported Result ──────────────────────────────
+
+class StudentSelfReportedResult(models.Model):
+    """
+    Student uploads CDACC transcript for verification.
+    HOD/Trainer reviews the entire transcript.
+    """
+    STATUS_CHOICES = [
+        ('PENDING',   'Pending Verification'),
+        ('VERIFIED',  'Verified by HOD/Trainer'),
+        ('REJECTED',  'Rejected — Needs Correction'),
+    ]
+
+    student         = models.ForeignKey(
+        'students.StudentProfile',
+        on_delete=models.CASCADE,
+        related_name='self_reported_results',
+    )
+    module          = models.ForeignKey(
+        ProgrammeModule,
+        on_delete=models.CASCADE,
+        related_name='self_reported_results',
+    )
+    transcript_scan = models.FileField(
+        upload_to='students/transcripts/',
+        help_text='Scanned CDACC transcript'
+    )
+    submitted_at    = models.DateTimeField(auto_now_add=True)
+    status          = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
+    reviewed_by     = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reviewed_transcripts'
+    )
+    reviewed_at     = models.DateTimeField(null=True, blank=True)
+    review_notes    = models.TextField(blank=True)
+
+    def __str__(self):
+        return f"{self.student.admission_number} transcript for {self.module} | {self.status}"
+
+    class Meta:
+        db_table        = 'student_self_reported_results'
+        unique_together = ('student', 'module')
 
 
 # ── Student module progress ───────────────────────────────────
@@ -76,7 +205,7 @@ class ProgrammeModule(models.Model):
 class StudentModuleProgress(models.Model):
     """
     Tracks how many units a student has passed in each module.
-    Recomputed automatically when a CDACC result is entered.
+    Recomputed automatically when self-reported results are verified.
 
     is_complete = True when units_passed == total_units
     Completion triggers AI job search for this module.

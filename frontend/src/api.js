@@ -1,20 +1,18 @@
 import axios from 'axios';
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000';
+const API_URL = 'http://localhost:8000';
 
 const api = axios.create({
-  baseURL: 'http://localhost:8000/api',
+  baseURL: `${API_URL}/api`,
   headers: { 'Content-Type': 'application/json' },
 });
 
-// Attach JWT token to every request
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('access_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-// Auto-refresh on 401
 api.interceptors.response.use(
   (res) => res,
   async (error) => {
@@ -27,17 +25,18 @@ api.interceptors.response.use(
         localStorage.setItem('access_token', res.data.access);
         original.headers.Authorization = `Bearer ${res.data.access}`;
         return api(original);
-      } catch {
+      } catch (err) {
         localStorage.clear();
-        window.location.href = '/login';
+        if (window.location.pathname !== "/login") window.location.href = "/login";
       }
     }
     return Promise.reject(error);
   }
 );
 
+// This is what the Principal pages were looking for
 export const authApi = {
-  login: (email, password) => api.post('/api/auth/login/', { email, password }),
+  login: (email, password) => api.post('/auth/login/', { email, password }),
   logout: (refresh) => api.post('/auth/logout/', { refresh }),
   me: () => api.get('/auth/me/'),
   changePassword: (data) => api.post('/auth/change-password/', data),

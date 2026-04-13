@@ -258,6 +258,10 @@ class EnterResultView(APIView):
             # Recompute completion for this student
             completion = _recompute_completion(student, unit.programme, series)
 
+            # Recompute module progress for job recommendations
+            from employment.views import _recompute_module_progress
+            newly_completed_modules = _recompute_module_progress(student)
+
         return Response({
             'message':    f'Result {action} successfully.',
             'result_id':  result.id,

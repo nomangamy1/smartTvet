@@ -1,12 +1,18 @@
 from django.db import models
 
 class Department(models.Model):
-    name = models.CharField(max_length=100)
+    name = models.CharField(max_length=255)
     code = models.CharField(max_length=10, unique=True)
-    def __str__(self): return self.name
+    description = models.TextField(blank=True)
+
+    def __str__(self):
+        return self.name
 
 class Programme(models.Model):
+    academic_department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name="academic_dept_programmes", null=True)
     # Renamed from 'department' to 'depts' to stop the clash with the accounts app
+    class Meta:
+        ordering = ["id"]
     depts = models.ManyToManyField(Department, related_name='programmes')
     name = models.CharField(max_length=255)
     code = models.CharField(max_length=20, unique=True)

@@ -26,12 +26,9 @@ except Exception:
   sleep 2
 done
 
-# ── Delete old migrations (fresh start every build) ────────────
+# ── Migrations: only create if they don't exist ─────────────────
 echo ""
-echo "🗑️  Clearing old migrations..."
-find /app -path "*/migrations/0*.py" -delete 2>/dev/null || true
-find /app -path "*/migrations/__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
-echo "   ✅ Old migrations cleared"
+echo "📋 Checking migrations..."
 
 # ── Make migrations — order matters ────────────────────────────
 echo ""

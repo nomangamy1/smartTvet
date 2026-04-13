@@ -270,7 +270,7 @@ function RegistrarView({ role }) {
   return (
     <DashboardLayout navItems={navItems} title="CDACC Results Management" subtitle="Registrar">
       <TabBar tabs={tabs} active={tab} setActive={setTab} />
-      {tab === 'enter'       && <SingleResultEntry />}
+      {tab === 'enter'       && <SingleResultEntry data={{}} />}
       {tab === 'bulk'        && <BulkResultEntry />}
       {tab === 'series'      && <ExamSeriesManager />}
       {tab === 'certs'       && <CertificateManager />}
@@ -279,7 +279,7 @@ function RegistrarView({ role }) {
   );
 }
 
-function SingleResultEntry() {
+function SingleResultEntry({ data = {} }) {
   const [programmes, setProgs] = useState([]);
   const [series, setSeries]    = useState([]);
   const [units, setUnits]      = useState([]);
@@ -290,13 +290,13 @@ function SingleResultEntry() {
   const [loading, setLoading]  = useState(false);
 
   useEffect(() => {
-    api.get('/programmes/').then(r => setProgs(r.data));
-    api.get('/assessment/series/').then(r => setSeries(r.data));
+    api.get('/programmes/').then(r => setProgs(r.data.results || r.data));
+    api.get('/assessment/series/').then(r => setSeries(r.data.results || r.data));
   }, []);
 
   useEffect(() => {
     if (form.programme) {
-      api.get(`/assessment/units/?programme=${form.programme}&active=true`).then(r => setUnits(r.data));
+      api.get(`/assessment/units/?programme=${form.programme}&active=true`).then(r => setUnits(r.data.results || r.data));
       api.get(`/students/?programme=${form.programme}`).then(r => setStudents(r.data));
     }
   }, [form.programme]);
@@ -341,21 +341,21 @@ function SingleResultEntry() {
             <label style={S.label}>Programme</label>
             <select value={form.programme} onChange={e => set('programme', e.target.value)} style={S.sel}>
               <option value=''>Select programme...</option>
-              {programmes.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
+              {(Array.isArray(programmes) ? programmes : (programmes?.results || [])).map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
             </select>
           </div>
           <div>
             <label style={S.label}>Exam Series</label>
             <select value={form.series} onChange={e => set('series', e.target.value)} style={S.sel}>
               <option value=''>Select series...</option>
-              {series.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {(series || []).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
           <div>
             <label style={S.label}>Student</label>
             <select value={form.student} onChange={e => set('student', e.target.value)} style={S.sel}>
               <option value=''>Select student...</option>
-              {students.map(s => <option key={s.id} value={s.id}>{s.admission_number} — {s.full_name}</option>)}
+              {students?.map(s => <option key={s.id} value={s.id}>{s.admission_number} — {s.full_name}</option>)}
             </select>
           </div>
           <div>
@@ -403,13 +403,13 @@ function BulkResultEntry() {
   const [loading, setLoading]  = useState(false);
 
   useEffect(() => {
-    api.get('/programmes/').then(r => setProgs(r.data));
-    api.get('/assessment/series/').then(r => setSeries(r.data));
+    api.get('/programmes/').then(r => setProgs(r.data.results || r.data));
+    api.get('/assessment/series/').then(r => setSeries(r.data.results || r.data));
   }, []);
 
   useEffect(() => {
     if (selectedProg) {
-      api.get(`/assessment/units/?programme=${selectedProg}&active=true`).then(r => setUnits(r.data));
+      api.get(`/assessment/units/?programme=${selectedProg}&active=true`).then(r => setUnits(r.data.results || r.data));
       api.get(`/students/?programme=${selectedProg}`).then(r => setStudents(r.data));
     }
   }, [selectedProg]);
@@ -443,14 +443,14 @@ function BulkResultEntry() {
           <label style={S.label}>Programme</label>
           <select value={selectedProg} onChange={e => setProg(e.target.value)} style={S.sel}>
             <option value=''>Select programme...</option>
-            {programmes.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
+            {(Array.isArray(programmes) ? programmes : (programmes?.results || [])).map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
           </select>
         </div>
         <div style={{ flex:1, minWidth:200 }}>
           <label style={S.label}>Exam Series</label>
           <select value={selectedSeries} onChange={e => setSelectedSeries(e.target.value)} style={S.sel}>
             <option value=''>Select series...</option>
-            {series.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {(series || []).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </div>
       </div>
@@ -488,7 +488,7 @@ function BulkResultEntry() {
                 <td style={{ padding:'6px 8px' }}>
                   <select value={row.student} onChange={e => updateRow(i,'student',e.target.value)} style={{ ...S.sel, padding:'6px 10px' }}>
                     <option value=''>Student...</option>
-                    {students.map(s => <option key={s.id} value={s.id}>{s.admission_number} {s.full_name}</option>)}
+                    {students?.map(s => <option key={s.id} value={s.id}>{s.admission_number} {s.full_name}</option>)}
                   </select>
                 </td>
                 <td style={{ padding:'6px 8px' }}>
@@ -526,7 +526,7 @@ function ExamSeriesManager() {
   const [form, setForm]       = useState({ name:'', year: new Date().getFullYear(), month_start:'', month_end:'' });
   const [msg, setMsg]         = useState('');
 
-  const load = () => api.get('/assessment/series/').then(r => setSeries(r.data));
+  const load = () => api.get('/assessment/series/').then(r => setSeries(r.data.results || r.data));
   useEffect(() => { load(); }, []);
 
   const create = async () => {
@@ -558,7 +558,7 @@ function ExamSeriesManager() {
         <button onClick={create} style={{ ...S.btn('#3b82f6'), marginTop:14 }}>+ Create Series</button>
       </div>
       <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
-        {series.map(s => (
+        {(series || []).map(s => (
           <div key={s.id} style={{ ...S.card, display:'flex', justifyContent:'space-between', alignItems:'center', padding:'10px 20px' }}>
             <span style={{ color:'#fff', fontWeight:600, fontSize:'0.85rem' }}>{s.name}</span>
             {s.results_released
@@ -706,8 +706,8 @@ function AnalyticsPanel() {
   const [loading, setLoading]   = useState(false);
 
   useEffect(() => {
-    api.get('/programmes/').then(r => setProgs(r.data));
-    api.get('/assessment/series/').then(r => setSeries(r.data));
+    api.get('/programmes/').then(r => setProgs(r.data.results || r.data));
+    api.get('/assessment/series/').then(r => setSeries(r.data.results || r.data));
   }, []);
 
   useEffect(() => {
@@ -729,11 +729,11 @@ function AnalyticsPanel() {
       <div style={{ display:'flex', gap:10, marginBottom:20 }}>
         <select value={prog} onChange={e => setProg(e.target.value)} style={{ ...S.sel, maxWidth:260 }}>
           <option value=''>Select programme...</option>
-          {programmes.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
+          {((data?.programmes || data) || []).map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
         </select>
         <select value={ser} onChange={e => setSer(e.target.value)} style={{ ...S.sel, maxWidth:220 }}>
           <option value=''>All Series</option>
-          {series.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          {(series || []).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       </div>
 

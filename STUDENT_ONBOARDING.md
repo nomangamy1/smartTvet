@@ -46,7 +46,6 @@ SmartTVET supports **two types of student onboarding**:
 │  - Can view Alumni profiles  │
 └──────────────────────────────┘
 ```
-
 **Fully registered students have access to:**
 - ✅ `/dashboard/student/resources` — Learning materials
 - ✅ `/dashboard/student/knowledge` — Knowledge hub contributions
@@ -253,7 +252,7 @@ Returns: 201 (PENDING status)
 ```
 
 **Followed by:** Registrar reviews in `/dashboard/registrar/applications`
-
+   
 ---
 
 ## Student Status Lifecycle

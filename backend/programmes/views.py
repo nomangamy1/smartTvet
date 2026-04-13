@@ -1,6 +1,6 @@
 from rest_framework import generics, permissions
 from .models import Programme
-from accounts.models import Department
+from .models import Department
 from .serializers import DepartmentSerializer, ProgrammeSerializer, ProgrammeListSerializer
 
 
@@ -17,10 +17,15 @@ class ProgrammeDetailView(generics.RetrieveAPIView):
     permission_classes = [permissions.AllowAny]
 
 
-class DepartmentListView(generics.ListAPIView):
-    queryset = Department.objects.all()
-    serializer_class = DepartmentSerializer
-    permission_classes = [permissions.AllowAny]
+class MyDeptProgrammesView(generics.ListAPIView):
+    serializer_class = ProgrammeListSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role and user.role.name == 'HOD' and user.department:
+            return Programme.objects.filter(department=user.department, is_active=True)
+        return Programme.objects.none()
 
 # ── HOD Academic Management ───────────────────────────────────
 from rest_framework.views import APIView
@@ -218,3 +223,21 @@ class ProgrammeRequestView(APIView):
             return Response({'message': f'Programme request rejected.'})
 
         return Response({'error': 'action must be approve or reject.'}, status=400)
+
+class DepartmentListView(generics.ListAPIView):
+    """
+    API endpoint that allows departments to be viewed.
+    Used by the Principal to oversee ICT, EEE, etc.
+    """
+    queryset = Department.objects.all()
+    serializer_class = DepartmentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+class DepartmentListView(generics.ListAPIView):
+    """
+    API endpoint that allows departments to be viewed.
+    Required for the Principal and Registration dashboards.
+    """
+    queryset = Department.objects.all()
+    serializer_class = DepartmentSerializer
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly]

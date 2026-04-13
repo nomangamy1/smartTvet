@@ -46,7 +46,7 @@ function DeptManager() {
   const [msg, setMsg]           = useState('');
 
   const load = () => {
-    api.get('/auth/departments/').then(r => setDepts(r.data)).catch(() => {}).finally(() => setLoading(false));
+    api.get('/programmes/departments/').then(r => setDepts(r.data.results || r.data)).catch(() => {}).finally(() => setLoading(false));
   };
   useEffect(() => { load(); }, []);
 
@@ -96,7 +96,7 @@ function DeptManager() {
         {selected && !showCreate && (
           <DeptDetail
             dept={selected}
-            onRefresh={() => { api.get(`/auth/departments/${selected.id}/`).then(r => setSelected(r.data)); load(); }}
+            onRefresh={() => { api.get(`/programmes/departments/${selected.id}/`).then(r => setSelected(r.data)); load(); }}
             onMsg={setMsg}
           />
         )}
@@ -120,7 +120,7 @@ function CreateDeptForm({ onSuccess, onError }) {
   const [saving, setSaving] = useState(false);
   const set = (k,v) => setForm(f=>({...f,[k]:v}));
 
-  useEffect(() => { api.get('/programmes/').then(r => setProgs(r.data)).catch(()=>{}); }, []);
+  useEffect(() => { api.get('/programmes/').then(r => setProgs(r.data.results || r.data)).catch(()=>{}); }, []);
 
   const toggleProg = (id) => setSelProgs(p => p.includes(id) ? p.filter(x=>x!==id) : [...p,id]);
 
@@ -128,7 +128,7 @@ function CreateDeptForm({ onSuccess, onError }) {
     if (!form.name || !form.code) return onError('Name and code are required.');
     setSaving(true);
     try {
-      await api.post('/auth/departments/', { ...form, programme_ids: selProgs });
+      await api.post('/programmes/departments/', { ...form, programme_ids: selProgs });
       onSuccess();
     } catch(e) { onError(e.response?.data?.error || 'Failed.'); }
     setSaving(false);
@@ -155,7 +155,7 @@ function CreateDeptForm({ onSuccess, onError }) {
         <div>
           <label style={S.label}>Link Programmes</label>
           <div style={{ display:'flex', flexWrap:'wrap', gap:8, marginTop:4 }}>
-            {progs.map(p => (
+            {(Array.isArray(progs) ? progs : progs?.results || []).map(p => (
               <div key={p.id} onClick={() => toggleProg(p.id)}
                 style={{ padding:'5px 12px', borderRadius:6, cursor:'pointer', border:`1px solid ${selProgs.includes(p.id)?'#3b82f6':'#1e2d40'}`, background: selProgs.includes(p.id)?'rgba(59,130,246,0.12)':'transparent', fontSize:'0.72rem', color: selProgs.includes(p.id)?'#fff':'#4a6080' }}>
                 {selProgs.includes(p.id) && '✓ '}{p.code}
@@ -177,35 +177,35 @@ function DeptDetail({ dept: d, onRefresh, onMsg }) {
   const [tab, setTab]               = useState('overview');
 
   useEffect(() => {
-    api.get('/auth/departments/unassigned/?role=HOD').then(r => setUnassigned(u=>({...u, hods:r.data}))).catch(()=>{});
-    api.get('/auth/departments/unassigned/?role=TRAINER').then(r => setUnassigned(u=>({...u, trainers:r.data}))).catch(()=>{});
+    api.get('/programmes/departments/unassigned/?role=HOD').then(r => setUnassigned(u=>({...u, hods:r.data}))).catch(()=>{});
+    api.get('/programmes/departments/unassigned/?role=TRAINER').then(r => setUnassigned(u=>({...u, trainers:r.data}))).catch(()=>{});
     api.get('/programmes/').then(r => setAllProgs(r.data)).catch(()=>{});
   }, [d.id]);
 
   const assignHOD = async (hodId) => {
     try {
-      const r = await api.post(`/auth/departments/${d.id}/assign-hod/`, { hod_id: hodId });
+      const r = await api.post(`/programmes/departments/${d.id}/assign-hod/`, { hod_id: hodId });
       onMsg(`✅ ${r.data.message}`); onRefresh();
     } catch(e) { onMsg(`❌ ${e.response?.data?.error||'Failed.'}`); }
   };
 
   const assignTrainer = async (trainerId) => {
     try {
-      const r = await api.post(`/auth/departments/${d.id}/assign-trainer/`, { trainer_id: trainerId });
+      const r = await api.post(`/programmes/departments/${d.id}/assign-trainer/`, { trainer_id: trainerId });
       onMsg(`✅ ${r.data.message}`); onRefresh();
     } catch(e) { onMsg(`❌ ${e.response?.data?.error||'Failed.'}`); }
   };
 
   const removeTrainer = async (trainerId) => {
     try {
-      const r = await api.post(`/auth/departments/${d.id}/remove-trainer/`, { trainer_id: trainerId });
+      const r = await api.post(`/programmes/departments/${d.id}/remove-trainer/`, { trainer_id: trainerId });
       onMsg(`✅ ${r.data.message}`); onRefresh();
     } catch(e) { onMsg(`❌ ${e.response?.data?.error||'Failed.'}`); }
   };
 
   const toggleProg = async (progId, has) => {
     try {
-      await api.post(`/auth/departments/${d.id}/add-programme/`, { programme_id: progId, remove: has });
+      await api.post(`/programmes/departments/${d.id}/add-programme/`, { programme_id: progId, remove: has });
       onRefresh();
     } catch(e) { onMsg(`❌ ${e.response?.data?.error||'Failed.'}`); }
   };

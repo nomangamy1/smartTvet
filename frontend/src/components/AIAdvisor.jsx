@@ -17,108 +17,109 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
+import api from '../api';
 
 // ── Style ─────────────────────────────────────────────────────
 const S = {
   wrap: (expanded) => ({
-    background:   'linear-gradient(135deg, rgba(99,102,241,0.08) 0%, rgba(139,92,246,0.05) 100%)',
-    border:       '1px solid rgba(139,92,246,0.25)',
+    background: 'linear-gradient(135deg, rgba(99,102,241,0.08) 0%, rgba(139,92,246,0.05) 100%)',
+    border: '1px solid rgba(139,92,246,0.25)',
     borderRadius: 14,
-    overflow:     'hidden',
-    transition:   'all 0.3s ease',
+    overflow: 'hidden',
+    transition: 'all 0.3s ease',
   }),
   header: {
-    display:      'flex',
-    alignItems:   'center',
-    gap:          10,
-    padding:      '14px 18px',
-    cursor:       'pointer',
-    userSelect:   'none',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    padding: '14px 18px',
+    cursor: 'pointer',
+    userSelect: 'none',
   },
   avatar: {
-    width:        34,
-    height:       34,
+    width: 34,
+    height: 34,
     borderRadius: '50%',
-    background:   'linear-gradient(135deg, #6366f1, #8b5cf6)',
-    display:      'flex',
-    alignItems:   'center',
-    justifyContent:'center',
-    fontSize:     '0.9rem',
-    flexShrink:   0,
+    background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: '0.9rem',
+    flexShrink: 0,
   },
   name: {
-    fontSize:     '0.78rem',
-    fontWeight:   700,
-    color:        '#c4b5fd',
-    fontFamily:   "'Syne', sans-serif",
+    fontSize: '0.78rem',
+    fontWeight: 700,
+    color: '#c4b5fd',
+    fontFamily: "'Syne', sans-serif",
   },
   status: {
-    fontSize:     '0.6rem',
-    color:        '#6b7280',
-    marginTop:    2,
+    fontSize: '0.6rem',
+    color: '#6b7280',
+    marginTop: 2,
   },
   body: {
-    padding:      '0 18px 16px',
-    borderTop:    '1px solid rgba(139,92,246,0.15)',
+    padding: '0 18px 16px',
+    borderTop: '1px solid rgba(139,92,246,0.15)',
   },
   text: {
-    fontSize:     '0.8rem',
-    color:        '#e2e8f0',
-    lineHeight:   1.7,
-    marginTop:    14,
-    whiteSpace:   'pre-wrap',
+    fontSize: '0.8rem',
+    color: '#e2e8f0',
+    lineHeight: 1.7,
+    marginTop: 14,
+    whiteSpace: 'pre-wrap',
   },
   typing: {
-    display:      'flex',
-    gap:          4,
-    alignItems:   'center',
-    padding:      '14px 0 6px',
+    display: 'flex',
+    gap: 4,
+    alignItems: 'center',
+    padding: '14px 0 6px',
   },
   dot: (delay) => ({
-    width:        6,
-    height:       6,
+    width: 6,
+    height: 6,
     borderRadius: '50%',
-    background:   '#8b5cf6',
-    animation:    'aiBounce 1.2s infinite',
+    background: '#8b5cf6',
+    animation: 'aiBounce 1.2s infinite',
     animationDelay: delay,
   }),
   chatWrap: {
-    marginTop:    14,
-    borderTop:    '1px solid rgba(139,92,246,0.1)',
-    paddingTop:   12,
+    marginTop: 14,
+    borderTop: '1px solid rgba(139,92,246,0.1)',
+    paddingTop: 12,
   },
   chatInp: {
-    width:        '100%',
-    background:   'rgba(255,255,255,0.04)',
-    border:       '1px solid rgba(139,92,246,0.2)',
+    width: '100%',
+    background: 'rgba(255,255,255,0.04)',
+    border: '1px solid rgba(139,92,246,0.2)',
     borderRadius: 8,
-    padding:      '9px 14px',
-    color:        '#fff',
-    fontSize:     '0.78rem',
-    fontFamily:   "'DM Sans', sans-serif",
-    boxSizing:    'border-box',
-    outline:      'none',
+    padding: '9px 14px',
+    color: '#fff',
+    fontSize: '0.78rem',
+    fontFamily: "'DM Sans', sans-serif",
+    boxSizing: 'border-box',
+    outline: 'none',
   },
   chatBtn: {
-    marginTop:    8,
-    padding:      '7px 18px',
+    marginTop: 8,
+    padding: '7px 18px',
     borderRadius: 7,
-    border:       '1px solid rgba(139,92,246,0.3)',
-    background:   'rgba(139,92,246,0.15)',
-    color:        '#c4b5fd',
-    cursor:       'pointer',
-    fontSize:     '0.72rem',
-    fontWeight:   600,
+    border: '1px solid rgba(139,92,246,0.3)',
+    background: 'rgba(139,92,246,0.15)',
+    color: '#c4b5fd',
+    cursor: 'pointer',
+    fontSize: '0.72rem',
+    fontWeight: 600,
   },
   userMsg: {
-    background:   'rgba(99,102,241,0.1)',
-    border:       '1px solid rgba(99,102,241,0.2)',
+    background: 'rgba(99,102,241,0.1)',
+    border: '1px solid rgba(99,102,241,0.2)',
     borderRadius: 8,
-    padding:      '8px 12px',
-    fontSize:     '0.75rem',
-    color:        '#a5b4fc',
+    padding: '8px 12px',
+    fontSize: '0.75rem',
+    color: '#a5b4fc',
     marginBottom: 8,
-    marginTop:    8,
+    marginTop: 8,
   },
 };
 
@@ -226,11 +227,11 @@ Write a short, helpful message about their upcoming practical sessions.
   // ── HOD prompt ──────────────────────────────────────────────
   if (role === 'hod') {
     const sectionLabels = {
-      enrolment:  'enrolment trends',
-      finance:    'fee collection',
+      enrolment: 'enrolment trends',
+      finance: 'fee collection',
       attendance: 'attendance and dropout risk',
       assessment: 'CDACC results and completions',
-      workshop:   'workshop and equipment',
+      workshop: 'workshop and equipment',
     };
     return `You are an academic analyst advising a Head of Department at RVTTI, a Kenyan TVET institution.
 Department data for ${sectionLabels[context] || context}: ${JSON.stringify(data, null, 2)}
@@ -262,18 +263,21 @@ Be direct and specific. Write for a busy school Principal. No bullets. No markdo
 // ── Claude API call ───────────────────────────────────────────
 
 async function callClaude(prompt) {
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model:      'claude-sonnet-4-20250514',
-      max_tokens: 1000,
-      messages:   [{ role: 'user', content: prompt }],
-    }),
-  });
-  if (!response.ok) throw new Error(`API error ${response.status}`);
-  const result = await response.json();
-  return result?.content?.[0]?.text || null;
+  // Try primary AI proxy
+  try {
+    const response = await api.post('/ai/advisor/', { prompt });
+    if (response.status === 200) {
+      const result = await response.json();
+      return result.text || null;
+    }
+    // If service returns 503 or 502, throw to trigger fallback
+    const status = response.status;
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(payload.error || `AI error ${status}`);
+  } catch (err) {
+    // propagate error to caller for fallback handling
+    throw err;
+  }
 }
 
 // ── Component ─────────────────────────────────────────────────
@@ -285,11 +289,11 @@ export default function AIAdvisor({
   role = 'student', // 'student' | 'hod' | 'principal'
   autoLoad = true,  // start generating immediately
 }) {
-  const [text, setText]           = useState('');
-  const [loading, setLoading]     = useState(false);
-  const [error, setError]         = useState('');
-  const [expanded, setExpanded]   = useState(true);
-  const [question, setQuestion]   = useState('');
+  const [text, setText] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [expanded, setExpanded] = useState(true);
+  const [question, setQuestion] = useState('');
   const [chatHistory, setChatHistory] = useState([]); // {who: 'user'|'ai', text: ''}
   const [chatLoading, setChatLoading] = useState(false);
   const hasLoaded = useRef(false);
@@ -306,8 +310,8 @@ export default function AIAdvisor({
     setLoading(true);
     setError('');
     try {
-      const prompt  = buildPrompt(context, data, studentName, role, null);
-      const result  = await callClaude(prompt);
+      const prompt = buildPrompt(context, data, studentName, role, null);
+      const result = await callClaude(prompt);
       setText(result || 'No insight available right now.');
     } catch {
       setError('AI advisor is unavailable right now. Try again later.');
@@ -319,34 +323,62 @@ export default function AIAdvisor({
     if (!question.trim() || chatLoading) return;
     const q = question.trim();
     setQuestion('');
-    setChatHistory(h => [...h, { who:'user', text: q }]);
+    setChatHistory(h => [...h, { who: 'user', text: q }]);
     setChatLoading(true);
     try {
-      const prompt  = buildPrompt(context, data, studentName, role, q);
-      const answer  = await callClaude(prompt);
-      setChatHistory(h => [...h, { who:'ai', text: answer || 'I couldn\'t answer that right now.' }]);
+      const prompt = buildPrompt(context, data, studentName, role, q);
+      let answer;
+      try {
+        answer = await callClaude(prompt);
+      } catch (e) {
+        // fallback: if AI unavailable, inform user and let them run placement demo
+        answer = null;
+      }
+      setChatHistory(h => [...h, { who: 'ai', text: answer || 'AI is unavailable right now. Try the placement demo below.' }]);
+      // telemetry: record AI_QUERY
+      api.post('/ai/telemetry/', { event_type: 'AI_QUERY', payload: { question: q } }).catch(() => { });
     } catch {
-      setChatHistory(h => [...h, { who:'ai', text: 'Something went wrong. Please try again.' }]);
+      setChatHistory(h => [...h, { who: 'ai', text: 'Something went wrong. Please try again.' }]);
     }
     setChatLoading(false);
   };
 
+  const demoPlacement = async () => {
+    // Extract kcse and interests from provided data when available
+    const payload = {
+      kcse_mean_grade: data?.kcse_mean_grade || data?.kcse_grade || '',
+      kcse_points: data?.kcse_points || null,
+      areas_of_interest: data?.areas_of_interest || data?.interests || '',
+    };
+    try {
+      setLoading(true); setError('');
+      const r = await api.post('/students/ai-placement/', payload);
+      const res = r.data;
+      const text = `Recommendation: ${res.programme_name || res.programme} (${res.confidence}%). Reason: ${res.reason}`;
+      setText(text);
+      api.post('/ai/telemetry/', { event_type: 'AI_QUERY', payload: { demo: true, input: payload } }).catch(() => { });
+    } catch (e) {
+      setError('Demo placement unavailable.');
+    }
+    setLoading(false);
+  };
+
   const contextLabels = {
     attendance: 'Attendance Advisor',
-    results:    'Academic Advisor',
-    finance:    'Finance Advisor',
-    workshop:   'Workshop Advisor',
-    enrolment:  'Enrolment Analyst',
+    results: 'Academic Advisor',
+    finance: 'Finance Advisor',
+    workshop: 'Workshop Advisor',
+    enrolment: 'Enrolment Analyst',
     assessment: 'Assessment Analyst',
   };
 
   const statusText = loading
     ? 'Thinking...'
     : error
-    ? 'Unavailable'
-    : text
-    ? 'Ready'
-    : 'Waiting for data...';
+      ? 'Unavailable'
+      : text
+        ? 'Ready'
+        : 'Waiting for data...';
 
   return (
     <div style={S.wrap(expanded)}>
@@ -357,7 +389,7 @@ export default function AIAdvisor({
           <div style={S.name}>SmartTVET AI · {contextLabels[context] || 'Advisor'}</div>
           <div style={S.status}>{statusText}</div>
         </div>
-        <div style={{ fontSize:'0.7rem', color:'#6b7280' }}>{expanded ? '▲' : '▼'}</div>
+        <div style={{ fontSize: '0.7rem', color: '#6b7280' }}>{expanded ? '▲' : '▼'}</div>
       </div>
 
       {/* Body */}
@@ -366,16 +398,17 @@ export default function AIAdvisor({
           {/* Loading animation */}
           {loading && (
             <div style={S.typing}>
-              <span style={{ fontSize:'0.65rem', color:'#6b7280', marginRight:6 }}>Generating insight</span>
-              {['0s','0.2s','0.4s'].map((d, i) => <div key={i} style={S.dot(d)} />)}
+              <span style={{ fontSize: '0.65rem', color: '#6b7280', marginRight: 6 }}>Generating insight</span>
+              {['0s', '0.2s', '0.4s'].map((d, i) => <div key={i} style={S.dot(d)} />)}
             </div>
           )}
 
           {/* Error state */}
           {error && !loading && (
-            <div style={{ padding:'10px 0', fontSize:'0.75rem', color:'#6b7280' }}>
+            <div style={{ padding: '10px 0', fontSize: '0.75rem', color: '#6b7280' }}>
               {error}
-              <button onClick={generate} style={{ ...S.chatBtn, marginLeft:10 }}>Retry</button>
+              <button onClick={generate} style={{ ...S.chatBtn, marginLeft: 10 }}>Retry</button>
+              <button onClick={demoPlacement} style={{ ...S.chatBtn, marginLeft: 10 }}>Run Placement Demo</button>
             </div>
           )}
 
@@ -391,15 +424,15 @@ export default function AIAdvisor({
                 <div key={i} style={
                   msg.who === 'user'
                     ? S.userMsg
-                    : { ...S.text, marginTop:8, paddingTop:8, borderTop:'1px solid rgba(139,92,246,0.1)' }
+                    : { ...S.text, marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(139,92,246,0.1)' }
                 }>
-                  {msg.who === 'user' && <span style={{ fontWeight:600, marginRight:6 }}>You:</span>}
+                  {msg.who === 'user' && <span style={{ fontWeight: 600, marginRight: 6 }}>You:</span>}
                   {msg.text}
                 </div>
               ))}
               {chatLoading && (
                 <div style={S.typing}>
-                  {['0s','0.2s','0.4s'].map((d, i) => <div key={i} style={S.dot(d)} />)}
+                  {['0s', '0.2s', '0.4s'].map((d, i) => <div key={i} style={S.dot(d)} />)}
                 </div>
               )}
             </div>
@@ -408,7 +441,7 @@ export default function AIAdvisor({
           {/* Follow-up input — only for students */}
           {role === 'student' && text && !loading && (
             <div style={{ ...S.chatWrap, marginTop: chatHistory.length > 0 ? 0 : 14 }}>
-              <div style={{ fontSize:'0.6rem', color:'#6b7280', marginBottom:6 }}>
+              <div style={{ fontSize: '0.6rem', color: '#6b7280', marginBottom: 6 }}>
                 Ask a follow-up question
               </div>
               <input

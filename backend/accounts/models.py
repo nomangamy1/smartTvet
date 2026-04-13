@@ -10,6 +10,7 @@ class Role(models.Model):
     REGISTRAR        = 'REGISTRAR'
     FINANCE_OFFICER  = 'FINANCE_OFFICER'
     HOD              = 'HOD'
+    DEPARTMENT_ADMIN = 'DEPARTMENT_ADMIN'
     INDUSTRY_PARTNER = 'INDUSTRY_PARTNER'
     ALUMNI_OFFICER   = 'ALUMNI_OFFICER'
     DEPUTY_PRINCIPAL = 'DEPUTY_PRINCIPAL'
@@ -22,6 +23,7 @@ class Role(models.Model):
         (REGISTRAR,        'Registrar'),
         (FINANCE_OFFICER,  'Finance Officer'),
         (HOD,              'Head of Department'),
+        (DEPARTMENT_ADMIN, 'Department Admin'),
         (INDUSTRY_PARTNER, 'Industry Partner'),
         (ALUMNI_OFFICER,   'Alumni Officer'),
         (DEPUTY_PRINCIPAL, 'Deputy Principal'),
@@ -40,6 +42,7 @@ class Role(models.Model):
 
 
 class Department(models.Model):
+    hod = models.OneToOneField("User", on_delete=models.SET_NULL, null=True, blank=True, related_name="managed_department")
     name        = models.CharField(max_length=200, unique=True)
     code        = models.CharField(max_length=20, unique=True)
     description = models.TextField(blank=True)

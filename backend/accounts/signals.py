@@ -29,6 +29,31 @@ def notify_application_status(sender, instance, created, **kwargs):
             )
 
 
+@receiver(post_save, sender='employment.StudentSelfReportedResult')
+def recompute_module_progress_on_verification(sender, instance, created, **kwargs):
+    """Recompute module progress when a self-reported result is verified."""
+    if instance.status == 'VERIFIED':
+        from employment.views import _recompute_module_progress
+        _recompute_module_progress(instance.student)
+
+
+@receiver(post_save, sender='assessment.StudentResult')
+def update_student_credentials(sender, instance, created, **kwargs):
+    """Update student's verified competencies when results are entered."""
+    if instance.is_passing:
+        student = instance.student
+        competency = {
+            'unit_code': instance.unit.unit_code,
+            'unit_name': instance.unit.unit_name,
+            'grade': instance.grade,
+            'series': instance.series.name,
+            'verified_at': instance.entered_at.isoformat() if instance.entered_at else None,
+        }
+        if competency not in student.verified_competencies:
+            student.verified_competencies.append(competency)
+            student.save(update_fields=['verified_competencies'])
+
+
 @receiver(post_save, sender='assessment.StudentResult')
 def notify_result_posted(sender, instance, created, **kwargs):
     """Notify student when a new CDACC result is entered."""
@@ -91,14 +116,36 @@ def notify_contribution_moderated(sender, instance, created, **kwargs):
 
 
 @receiver(post_save, sender='finance.Payment')
+def create_ledger_entry_on_payment(sender, instance, created, **kwargs):
+    """Create a LedgerEntry when a payment is verified."""
+    if created and instance.status == 'VERIFIED':
+        from finance.models import LedgerEntry
+        ledger = instance.ledger
+        balance_before = ledger.balance
+        balance_after = balance_before - instance.amount
+        LedgerEntry.objects.create(
+            ledger=ledger,
+            entry_type='PAYMENT',
+            amount=instance.amount,
+            description=f'Payment via {instance.get_payment_method_display()}',
+            reference=instance.account_reference or instance.mpesa_code or str(instance.id),
+            balance_before=balance_before,
+            balance_after=balance_after,
+            created_by=instance.recorded_by,
+        )
+        # Refresh cached totals
+        ledger.refresh_totals()
+
+
+@receiver(post_save, sender='finance.Payment')
 def notify_fee_confirmed(sender, instance, created, **kwargs):
     """Notify student when a fee payment is confirmed."""
-    if created and instance.status == 'CONFIRMED':
+    if created and instance.status == 'VERIFIED':
         from accounts.models import notify
         notify(
-            recipient  = instance.student.user,
+            recipient  = instance.ledger.student.user,
             title      = f'Payment confirmed: KES {instance.amount:,.0f}',
-            body       = f'Your payment of KES {instance.amount:,.0f} has been confirmed. Reference: {instance.reference}',
+            body       = f'Your payment of KES {instance.amount:,.0f} has been confirmed. Reference: {instance.account_reference}',
             notif_type = 'FEE',
             link       = '/dashboard/student/finance',
         )

@@ -4,6 +4,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 urlpatterns = [
+    path("api/students/", include("students.urls")),
     path('', lambda r: __import__('django.shortcuts').shortcuts.redirect('admin/', permanent=False)),
     path('admin/', admin.site.urls),
 
@@ -40,5 +41,8 @@ urlpatterns = [
     path('api/knowledge/', include('knowledge.urls')),
     path('api/resources/', include('resources.urls')),
     path('api/alumni/',      include('alumni.urls')),
+
+    # ── AI Advisor Proxy ──────────────────────────────────────
+    path('api/ai/',          include('ai_engine.urls')),
 
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
