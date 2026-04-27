@@ -76,9 +76,9 @@ export default function RegisterPage() {
 
   const STEPS = ['Personal Info', 'Documents', 'Course', 'Review & Submit'];
   const REQUIRED_DOCS = [
-    { field: 'kcse_cert', label: 'KCSE Certificate', required: true },
-    { field: 'birth_cert', label: 'Birth Certificate', required: true },
-    { field: 'national_id_doc', label: 'National ID / Waiting Card', required: true },
+    { field: 'KCSE_CERT', label: 'KCSE Certificate', required: true },
+    { field: 'BIRTH_CERT', label: 'Birth Certificate', required: true },
+    { field: 'NATIONAL_ID', label: 'National ID / Waiting Card', required: true },
     { field: 'passport_photo', label: 'Passport Photo', required: true },
   ];
   const COUNTIES = ['Nairobi', 'Mombasa', 'Kisumu', 'Nakuru', 'Eldoret', 'Thika', 'Nyeri', 'Machakos', 'Kakamega', 'Kisii', 'Meru', 'Garissa', 'Kitale', 'Malindi', 'Uasin Gishu', 'Other'];
