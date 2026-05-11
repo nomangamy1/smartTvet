@@ -69,7 +69,11 @@ class ApplicationActionView(APIView):
     def post(self, request, pk, action):
         try:
             profile = StudentProfile.objects.get(id=pk)
-            if action == 'approve': profile.status = 'ACTIVE'
+            if action == 'approve':
+                funding = request.data.get('funding_source', 'SELF')
+                thresholds = {'HELB': 0.20, 'HEF': 0.10, 'SELF': 0.50}
+                profile.required_fee_percentage = thresholds.get(funding, 0.50)
+                profile.status = 'ACTIVE'
             elif action == 'reject': profile.status = 'REJECTED'
             profile.save()
             return Response({"message": f"Application {action}ed", "status": profile.status})

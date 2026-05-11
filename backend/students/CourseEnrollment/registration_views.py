@@ -2,7 +2,8 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from django.db import transaction
-from ..models import StudentProfile, User
+from ..models import StudentProfile
+from accounts.models import User
 from .document_models import StudentDocument, REQUIRED_DOCS
 
 def _check_docs_complete(student):

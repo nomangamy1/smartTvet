@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { font-family: sans-serif; line-height: 1.6; color: #333; }
+        .header { text-align: center; border-bottom: 2px solid #004400; padding-bottom: 10px; }
+        .content { margin-top: 30px; }
+        .footer { margin-top: 50px; font-size: 12px; font-style: italic; border-top: 1px solid #ccc; }
+        .fee-box { background: #f4f4f4; padding: 15px; border-left: 5px solid #004400; margin: 20px 0; }
+        .bold { font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>RIFT VALLEY T.T.I</h1>
+        <p>P.O. BOX 244-30100, ELDORET | Email: info@rvtti.ac.ke</p>
+        <h2>OFFICIAL ADMISSION LETTER</h2>
+    </div>
+
+    <div class="content">
+        <p>Date: {{ date }}</p>
+        <p>Dear <span class="bold">{{ student.user.get_full_name|upper }}</span>,</p>
+        
+        <p>Congratulations! We are pleased to inform you that you have been offered admission to pursue:</p>
+        <p class="bold">{{ prog_name }}</p>
+        
+        <p>Admission Number: <span class="bold">{{ student.admission_number }}</span></p>
+
+        <div class="fee-box">
+            <h3>FINANCIAL REQUIREMENT</h3>
+            <p>Total Term 1 Fees: <span class="bold">KES {{ balance|floatformat:2 }}</span></p>
+            <p>Payable via Paybill: <span class="bold">824900</span></p>
+            <p>Account Number: <span class="bold">{{ student.admission_number }}</span></p>
+        </div>
+
+        <p>Please ensure that at least 50% of the total fees is paid before the reporting date.</p>
+    </div>
+
+    <div class="footer">
+        <p>This is a system-generated document from SmartTvet. Signature not required.</p>
+    </div>
+</body>
+</html>
