@@ -1,6 +1,6 @@
 # SmartTVET
 
-**SmartTVET** is a comprehensive Competency-Based Education and Training (CBET) management system designed for Technical and Vocational Education and Training (TVET) institutions in Rwanda. It leverages AI-powered analytics to provide personalized student coaching, dropout risk prediction, and intelligent job matching.
+**SmartTVET** is a comprehensive Competency-Based Education and Training (CBET) management system designed for Technical and Vocational Education and Training (TVET) institutions in Kenya. It leverages AI-powered analytics to provide personalized student coaching, dropout risk prediction, and intelligent job matching.
 
 ## 🎯 Mission
 
