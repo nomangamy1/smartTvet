@@ -28,7 +28,6 @@ export default function ApplicationReviewPage() {
   const [showReject, setShowReject] = useState(false);
   const [actioning, setActioning] = useState(false);
   const [confirmAdmission, setConfirmAdmission] = useState('');
-  const [fundingSource, setFundingSource] = useState('SELF');
 
   const navItems = [
     { icon: '⬡', label: 'Dashboard', path: '/dashboard/registrar' },
@@ -61,7 +60,7 @@ export default function ApplicationReviewPage() {
     }
     setActioning(true);
     try {
-      const r = await api.post(`/students/applications/${selected.id}/approve/`, { funding_source: fundingSource });
+      const r = await api.post(`/students/applications/${selected.id}/approve/`);
       setActionMsg(`✅ ${r.data.message}`);
       load();
       setSelected(null);
@@ -163,14 +162,6 @@ export default function ApplicationReviewPage() {
             ) : (
               <div style={{ display: 'grid', gap: 12 }}>
                 <div>
-                <div>
-                  <label style={S.label}>Funding Source (Financial Sieve)</label>
-                  <select value={fundingSource} onChange={e => setFundingSource(e.target.value)} style={{...S.inp, marginBottom: 12, cursor: 'pointer'}}>
-                    <option value="SELF">Self-Sponsored (50% Required)</option>
-                    <option value="HELB">HELB Funded (20% Required)</option>
-                    <option value="HEF">HEF Funded (10% Required)</option>
-                  </select>
-                </div>
                   <label style={S.label}>Confirm admission number to approve</label>
                   <input
                     value={confirmAdmission}

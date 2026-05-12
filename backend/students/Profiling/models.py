@@ -106,48 +106,9 @@ class StudentProfile(models.Model):
     @property
     def age(self):
         today = timezone.now().date()
-        return today.year - self.date_of_birth.year - ((today.month, today.day) < (self.date_of_birth.month, self.date_of_birth.day))
-
-    @property
-    @property
-    def is_cleared(self):
-        # Link to the Finance Ledger
-        try:
-            ledger = self.ledger
-            total_fees = ledger.total_charged or 0
-            paid = ledger.total_paid or 0
-            if total_fees == 0: return False
-            return float(paid) >= (float(total_fees) * self.required_fee_percentage)
-        except Exception:
-            return False
+        return today.year - self.date_of_birth.year - (
             (today.month, today.day) < (self.date_of_birth.month, self.date_of_birth.day)
- 
-    @property
-    @property
-    def is_cleared(self):
-        # Link to the Finance Ledger
-        try:
-            ledger = self.ledger
-            total_fees = ledger.total_charged or 0
-            paid = ledger.total_paid or 0
-            if total_fees == 0: return False
-            return float(paid) >= (float(total_fees) * self.required_fee_percentage)
-        except Exception:
-            return False
         )
- 
-    @property
-    @property
-    def is_cleared(self):
-        # Link to the Finance Ledger
-        try:
-            ledger = self.ledger
-            total_fees = ledger.total_charged or 0
-            paid = ledger.total_paid or 0
-            if total_fees == 0: return False
-            return float(paid) >= (float(total_fees) * self.required_fee_percentage)
-        except Exception:
-            return False
 
     @property
     def interests_list(self):
