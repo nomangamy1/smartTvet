@@ -4,6 +4,8 @@ services:
     container_name: smarttvet_db
     restart: always
     environment:
+      PYTHONPATH: "/usr/local/lib/python3.11/site-packages"
+      DEBUG: True
       MYSQL_DATABASE:      smarttvet
       MYSQL_USER:          smarttvet_user
       MYSQL_PASSWORD:      smarttvet_pass
@@ -18,13 +20,13 @@ services:
       timeout: 10s
       retries: 20
       start_period: 30s
-
   backend:
     build: ./backend
     container_name: smarttvet_backend
     restart: always
     volumes:
       - ./backend:/app
+      - /usr/local/lib/python3.11/site-packages/
       - static_files:/app/staticfiles
       - media_files:/app/media
     ports:

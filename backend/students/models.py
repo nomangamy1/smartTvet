@@ -1,3 +1,6 @@
-from django.contrib.auth import get_user_model
-User = get_user_model()
 from .Profiling.models import StudentProfile, NextOfKin, DisabilityRecord, Enrollment
+
+# This ensures that if any other app does "from students.models import ...", 
+# it finds the correct classes.
+__all__ = ['StudentProfile', 'NextOfKin', 'DisabilityRecord', 'Enrollment']
+
