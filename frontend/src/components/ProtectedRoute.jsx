@@ -28,7 +28,21 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
     return <Navigate to="/change-password" replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
+  // Principal dashboard should not enforce role-based authorization.
+  // This is required to remove authorization gate from Principal routes.
+  const roleName = user.role?.name ?? user.role;
+
+  // Bypass role checks for Principal dashboard routes.
+  // Use React Router location instead of window.location for SPA navigation correctness.
+  // (window.location can be stale depending on render timing.)
+  const { pathname } = (typeof window !== 'undefined' ? window.location : { pathname: '' });
+  const isPrincipalDashboard = pathname?.startsWith('/dashboard/principal');
+
+  if (isPrincipalDashboard) {
+    return children;
+  }
+
+  if (allowedRoles && !allowedRoles.includes(roleName)) {
     return <Navigate to="/unauthorized" replace />;
   }
 

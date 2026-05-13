@@ -1,22 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
-
-const COUNTIES = ['Nairobi','Mombasa','Kisumu','Nakuru','Eldoret','Thika','Nyeri','Machakos','Kakamega','Kisii','Meru','Garissa','Kitale','Malindi','Uasin Gishu','Other'];
-const DOCS = [
-  { field: 'KCSE_CERT',      label: 'KCSE Certificate',          required: true },
-  { field: 'BIRTH_CERT',     label: 'Birth Certificate',          required: true },
-  { field: 'NATIONAL_ID',    label: 'National ID / Waiting Card', required: true },
-  { field: 'passport_photo', label: 'Passport Photo',             required: true },
-];
-const STEPS = ['Personal info', 'Documents', 'Programme', 'Review'];
-const STEP_META = [
-  { title: 'Personal information', sub: 'Fill in your basic details to get started' },
-  { title: 'Required documents',   sub: 'Upload clear copies for registrar verification' },
-  { title: 'Programme selection',  sub: 'Choose your intake and course' },
-  { title: 'Review & submit',      sub: 'Confirm your details before submitting' },
-];
-const STEP_ICONS = ['👤', '📄', '🎓', '✅'];
 
 /* ─── Field Components ────────────────────────────────────────── */
 function Field({ label, id, type = 'text', placeholder = '', value, onChange }) {
@@ -35,196 +19,94 @@ function Field({ label, id, type = 'text', placeholder = '', value, onChange }) 
   );
 }
 
-function SelectField({ label, value, onChange, options }) {
+
+function PasswordField({ label, value, onChange }) {
+  const [show, setShow] = useState(false);
   return (
     <div className="rg-field">
       <label className="rg-label">{label}</label>
-      <select className="rg-input rg-select" value={value} onChange={e => onChange(e.target.value)}>
-        <option value=''>Select…</option>
-        {options.map(o => <option key={o} value={o}>{o}</option>)}
-      </select>
-    </div>
-  );
-}
-
-function DocUpload({ doc, file, onChange }) {
-  const ref = useRef();
-  return (
-    <div className={`rg-doc-box ${file ? 'rg-doc-uploaded' : ''}`} onClick={() => ref.current.click()}>
-      <div className="rg-doc-icon">{file ? '✅' : '⬆️'}</div>
-      <div className="rg-doc-text">
-        <div className="rg-doc-name">{doc.label}</div>
-        <div className="rg-doc-hint">{file ? file.name : 'PDF · JPG · PNG — max 5MB'}</div>
+      <div style={{ position: 'relative' }}>
+        <input
+          className="rg-input"
+          type={show ? 'text' : 'password'}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+        />
+        <button
+          type="button"
+          aria-label={show ? 'Hide password' : 'Show password'}
+          onClick={() => setShow(v => !v)}
+          style={{
+            position: 'absolute', right: 8, top: '50%',
+            transform: 'translateY(-50%)', background: 'none',
+            border: 'none', color: '#38bdf8', cursor: 'pointer',
+            fontSize: '1.1rem', padding: 0,
+          }}
+        >
+          {show ? '🙈' : '👁️'}
+        </button>
       </div>
-      <input ref={ref} type='file' accept='.pdf,.jpg,.jpeg,.png' style={{ display: 'none' }}
-        onChange={e => onChange(doc.field, e.target.files[0])} />
     </div>
   );
 }
 
 /* ─── Main Component ────────────────────────────────────────────── */
 export default function RegisterPage() {
-  const navigate = useNavigate();
-  const [step, setStep]        = useState(0);
-  const [programmes, setProgs] = useState([]);
-  const [loading, setLoading]  = useState(false);
-  const [error, setError]      = useState('');
-  const [success, setSuccess]  = useState(null);
-  const [progId, setProgId]    = useState('');
-  const [docs, setDocs]        = useState({});
+  const navigate  = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [error,   setError]   = useState('');
+  const [success, setSuccess] = useState(false);
+
   const [p, setP_] = useState({
-    first_name: '', last_name: '', email: '', password: '', confirm_password: '',
-    phone_number: '', county: '', previous_institution: '', kin_name: '', kin_phone: '',
-    intake_month: '', intake_year: new Date().getFullYear(),
+    first_name: '', last_name: '', email: '', password: '',
+    confirm_password: '', phone_number: '',
   });
 
-  const setP   = (k, v) => setP_(prev => ({ ...prev, [k]: v }));
-  const setDoc = (field, file) => setDocs(d => ({ ...d, [field]: file }));
-
-  useEffect(() => {
-    api.get('/programmes/').then(r => setProgs(r.data.results || r.data)).catch(() => {});
-  }, []);
+  const setP = (k, v) => setP_(prev => ({ ...prev, [k]: v }));
 
   const validate = () => {
     setError('');
-    if (step === 0) {
-      if (!p.first_name || !p.last_name || !p.email || !p.password) { setError('Please fill all required fields.'); return false; }
-      if (p.password !== p.confirm_password) { setError('Passwords do not match.'); return false; }
+    if (!p.first_name || !p.last_name || !p.email || !p.password || !p.phone_number) {
+      setError('Please fill in all required fields.');
+      return false;
     }
-    if (step === 1) {
-      const miss = DOCS.filter(d => d.required && !docs[d.field]);
-      if (miss.length) { setError(`Upload required: ${miss.map(d => d.label).join(', ')}`); return false; }
+    if (!/\S+@\S+\.\S+/.test(p.email)) {
+      setError('Please enter a valid email address.');
+      return false;
     }
-    if (step === 2 && (!p.intake_month || !progId)) { setError('Select intake month and programme.'); return false; }
+    if (p.password.length < 8) {
+      setError('Password must be at least 8 characters.');
+      return false;
+    }
+    if (p.password !== p.confirm_password) {
+      setError('Passwords do not match.');
+      return false;
+    }
     return true;
   };
 
   const submit = async () => {
-    setLoading(true); setError('');
+    if (!validate()) return;
+    setLoading(true);
+    setError('');
     try {
-      const fd = new FormData();
-      Object.entries(p).forEach(([k, v]) => { if (v) fd.append(k, v); });
-      fd.append('programme_id', progId);
-      Object.entries(docs).forEach(([field, file]) => { if (file) fd.append(field, file); });
-      const r = await api.post('/students/register/full/', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
-      setSuccess(r.data);
-    } catch (e) { setError(e.response?.data?.error || 'Registration failed.'); }
-    setLoading(false);
+      await api.post('/students/register/', {
+        first_name:   p.first_name,
+        last_name:    p.last_name,
+        email:        p.email,
+        password:     p.password,
+        phone_number: p.phone_number,
+      });
+      setSuccess(true);
+      // Redirect to login after short delay so user sees the success message
+      setTimeout(() => navigate('/login'), 2000);
+    } catch (err) {
+      const detail = err?.response?.data?.detail || err?.response?.data?.email?.[0];
+      setError(detail || 'Registration failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
-
-  const next = () => { if (validate()) setStep(s => Math.min(s + 1, 3)); };
-  const prev = () => { setError(''); setStep(s => Math.max(s - 1, 0)); };
-
-  /* ── Programmes ── */
-  const displayProgs = programmes.length > 0 ? programmes : [
-    { id: '1', name: 'Business Information Technology',       code: 'BIT', level: 'Diploma' },
-    { id: '2', name: 'Computer Science',                      code: 'BSC', level: 'Degree' },
-    { id: '3', name: 'Electrical & Electronic Engineering',   code: 'EEE', level: 'Diploma' },
-    { id: '4', name: 'Hospitality Management',                code: 'HM',  level: 'Certificate' },
-  ];
-
-  /* ── Step panels ── */
-  const Step0 = (
-    <>
-      <div className="rg-grid2">
-        <Field label='First name *'         value={p.first_name}         onChange={v => setP('first_name', v)}         placeholder='e.g. Grace' />
-        <Field label='Last name *'          value={p.last_name}          onChange={v => setP('last_name', v)}          placeholder='e.g. Wanjiku' />
-      </div>
-      <div className="rg-grid2">
-        <Field label='Email address *'      type='email' value={p.email}         onChange={v => setP('email', v)}         placeholder='name@gmail.com' />
-        <Field label='Phone number *'       value={p.phone_number}    onChange={v => setP('phone_number', v)}   placeholder='07XXXXXXXX' />
-      </div>
-      <div className="rg-grid2">
-        <Field label='Password *'           type='password' value={p.password}        onChange={v => setP('password', v)} />
-        <Field label='Confirm password *'   type='password' value={p.confirm_password} onChange={v => setP('confirm_password', v)} />
-      </div>
-      <div className="rg-section-divider">Academic &amp; Background</div>
-      <div className="rg-grid2">
-        <SelectField label='County' value={p.county} onChange={v => setP('county', v)} options={COUNTIES} />
-        <Field label='Last school attended' value={p.previous_institution} onChange={v => setP('previous_institution', v)} />
-      </div>
-      <div className="rg-section-divider">Next of Kin</div>
-      <div className="rg-grid2">
-        <Field label='Full name'    value={p.kin_name}  onChange={v => setP('kin_name', v)} />
-        <Field label='Phone number' value={p.kin_phone} onChange={v => setP('kin_phone', v)} />
-      </div>
-    </>
-  );
-
-  const Step1 = (
-    <div className="rg-doc-grid">
-      {DOCS.map(doc => <DocUpload key={doc.field} doc={doc} file={docs[doc.field]} onChange={setDoc} />)}
-    </div>
-  );
-
-  const Step2 = (
-    <>
-      <div className="rg-grid2" style={{ marginBottom: 20 }}>
-        <div className="rg-field">
-          <label className="rg-label">Intake month</label>
-          <select className="rg-input rg-select" value={p.intake_month} onChange={e => setP('intake_month', e.target.value)}>
-            <option value=''>Select…</option>
-            <option value='JAN'>January</option>
-            <option value='MAY'>May</option>
-            <option value='SEP'>September</option>
-          </select>
-        </div>
-        <Field label='Academic year' value={p.intake_year} onChange={() => {}} />
-      </div>
-      <div className="rg-prog-label">Choose your programme</div>
-      <div className="rg-prog-list">
-        {displayProgs.map(pg => {
-          const sel = String(progId) === String(pg.id);
-          return (
-            <div key={pg.id} className={`rg-prog-item ${sel ? 'rg-prog-selected' : ''}`} onClick={() => setProgId(String(pg.id))}>
-              <div className="rg-prog-radio">{sel ? '●' : '○'}</div>
-              <div>
-                <div className="rg-prog-name">{pg.name}</div>
-                <div className="rg-prog-meta">{pg.code} · {pg.level}</div>
-              </div>
-              {sel && <span className="rg-prog-check">✓</span>}
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
-
-  const selectedProg = displayProgs.find(x => String(x.id) === String(progId));
-  const Step3 = (
-    <>
-      <div className="rg-review-block">
-        <div className="rg-review-title">Personal details</div>
-        {[['Name', `${p.first_name} ${p.last_name}`], ['Email', p.email], ['Phone', p.phone_number], ['County', p.county]].map(([k, v]) => (
-          <div key={k} className="rg-review-row">
-            <span className="rg-review-key">{k}</span>
-            <span className="rg-review-val">{v || '—'}</span>
-          </div>
-        ))}
-      </div>
-      <div className="rg-review-block">
-        <div className="rg-review-title">Documents</div>
-        {DOCS.map(d => (
-          <div key={d.field} className="rg-review-row">
-            <span className="rg-review-key">{d.label}</span>
-            <span className={docs[d.field] ? 'rg-status-ok' : 'rg-status-err'}>{docs[d.field] ? '✓ Uploaded' : '✗ Missing'}</span>
-          </div>
-        ))}
-      </div>
-      <div className="rg-review-block">
-        <div className="rg-review-title">Programme</div>
-        {[['Programme', selectedProg?.name || 'Not selected'], ['Intake', p.intake_month || '—'], ['Year', p.intake_year]].map(([k, v]) => (
-          <div key={k} className="rg-review-row">
-            <span className="rg-review-key">{k}</span>
-            <span className="rg-review-val">{v}</span>
-          </div>
-        ))}
-      </div>
-      <div className="rg-warn-box">⚠️ Once submitted, contact the admissions office for any changes.</div>
-    </>
-  );
-
-  const panels = [Step0, Step1, Step2, Step3];
 
   /* ── Success screen ── */
   if (success) return (
@@ -232,14 +114,17 @@ export default function RegisterPage() {
       <style>{CSS}</style>
       <div className="rg-success-card">
         <div className="rg-success-icon">🎉</div>
-        <h2 className="rg-success-title">Application submitted!</h2>
-        <p className="rg-success-sub">Your admission is under review by the Registrar.</p>
-        <button className="rg-btn-next" onClick={() => navigate('/login')}>Go to login →</button>
+        <h2 className="rg-success-title">Account created!</h2>
+        <p className="rg-success-sub">
+          Your account has been created successfully.<br />
+          Redirecting you to the login page…
+        </p>
+        <div className="rg-redirect-bar">
+          <div className="rg-redirect-fill" />
+        </div>
       </div>
     </div>
   );
-
-  const progress = ((step) / (STEPS.length - 1)) * 100;
 
   return (
     <>
@@ -251,31 +136,26 @@ export default function RegisterPage() {
           <div className="rg-left-inner">
             <div className="rg-brand-badge">Admission Portal</div>
             <h1 className="rg-left-title">Start your<br />academic<br />journey.</h1>
-            <p className="rg-left-sub">Complete this form to apply for admission at our institution. Your details are used only for processing your application.</p>
+            <p className="rg-left-sub">
+              Create an account to begin your application. Your details are
+              used only for processing your admission.
+            </p>
 
-            {/* Step tracker */}
-            <div className="rg-track">
-              {STEPS.map((label, i) => {
-                const state = i < step ? 'done' : i === step ? 'active' : 'pending';
-                return (
-                  <div key={i} className={`rg-track-item rg-track-${state}`}
-                    onClick={() => i < step && setStep(i)}
-                    style={{ cursor: i < step ? 'pointer' : 'default' }}>
-                    <div className="rg-track-dot">
-                      {state === 'done' ? '✓' : <span className="rg-track-num">{i + 1}</span>}
-                    </div>
-                    <div className="rg-track-info">
-                      <div className="rg-track-label">{label}</div>
-                    </div>
-                    {i < STEPS.length - 1 && <div className={`rg-track-line ${state === 'done' ? 'rg-track-line-done' : ''}`} />}
-                  </div>
-                );
-              })}
+            {/* Decorative checklist */}
+            <div className="rg-checklist">
+              {['Full name', 'Email & phone', 'Secure password'].map(item => (
+                <div key={item} className="rg-check-item">
+                  <span className="rg-check-dot">✓</span>
+                  <span className="rg-check-text">{item}</span>
+                </div>
+              ))}
             </div>
 
             <div className="rg-left-footer">
-              Have an account?{' '}
-              <span className="rg-link" onClick={() => navigate('/login')}>Login to dashboard</span>
+              Already have an account?{' '}
+              <span className="rg-link" onClick={() => navigate('/login')}>
+                Login to dashboard
+              </span>
             </div>
           </div>
         </div>
@@ -286,60 +166,61 @@ export default function RegisterPage() {
           {/* Mobile header */}
           <div className="rg-mobile-header">
             <div className="rg-mobile-brand">Admission Portal</div>
-            <div className="rg-mobile-pills">
-              {STEPS.map((t, i) => (
-                <div key={t}
-                  className={`rg-mobile-pill ${i < step ? 'done' : i === step ? 'active' : ''}`}
-                  onClick={() => i < step && setStep(i)}
-                  style={{ cursor: i < step ? 'pointer' : 'default' }}>
-                  {i < step ? '✓' : i + 1}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Progress bar */}
-          <div className="rg-progress-track">
-            <div className="rg-progress-fill" style={{ width: `${progress}%` }} />
           </div>
 
           {/* Step header */}
           <div className="rg-step-header">
-            <div className="rg-step-icon">{STEP_ICONS[step]}</div>
+            <div className="rg-step-icon">👤</div>
             <div>
-              <div className="rg-step-title">{STEP_META[step].title}</div>
-              <div className="rg-step-sub">{STEP_META[step].sub}</div>
+              <div className="rg-step-title">Create your account</div>
+              <div className="rg-step-sub">Fill in your details to get started</div>
             </div>
-            <div className="rg-step-counter">{step + 1}<span>/{STEPS.length}</span></div>
           </div>
 
-          {/* Form content */}
+          {/* Form body */}
           <div className="rg-form-body">
-            {panels[step]}
+
+            <div className="rg-section-divider">Personal details</div>
+            <div className="rg-grid2">
+              <Field label="First name *" value={p.first_name} onChange={v => setP('first_name', v)} placeholder="e.g. Grace" />
+              <Field label="Last name *"  value={p.last_name}  onChange={v => setP('last_name', v)}  placeholder="e.g. Wanjiku" />
+            </div>
+            <div className="rg-grid2">
+              <Field label="Email address *" type="email" value={p.email}        onChange={v => setP('email', v)}        placeholder="name@gmail.com" />
+              <Field label="Phone number *"              value={p.phone_number}  onChange={v => setP('phone_number', v)}  placeholder="07XXXXXXXX" />
+            </div>
+            <div className="rg-grid2">
+              <PasswordField label="Password *"         value={p.password}         onChange={v => setP('password', v)} />
+              <PasswordField label="Confirm password *" value={p.confirm_password} onChange={v => setP('confirm_password', v)} />
+            </div>
+
           </div>
 
           {/* Footer */}
           <div className="rg-form-footer">
             {error && <div className="rg-error-msg">{error}</div>}
             <div className="rg-footer-actions">
-              {step > 0 && (
-                <button className="rg-btn-back" onClick={prev}>← Back</button>
-              )}
-              {step < 3
-                ? <button className="rg-btn-next" onClick={next}>Continue →</button>
-                : <button className="rg-btn-submit" onClick={submit} disabled={loading}>
-                    {loading ? 'Submitting…' : 'Submit application ✓'}
-                  </button>
-              }
+              <span className="rg-footer-note">
+                Already registered?{' '}
+                <span className="rg-link" onClick={() => navigate('/login')}>Sign in</span>
+              </span>
+              <button
+                className="rg-btn-submit"
+                onClick={submit}
+                disabled={loading}
+              >
+                {loading ? 'Creating account…' : 'Create account ✓'}
+              </button>
             </div>
           </div>
+
         </div>
       </div>
     </>
   );
 }
 
-/* ─── CSS ────────────────────────────────────────────────────────── */
+/* ─── CSS (original dark color scheme preserved) ──────────────── */
 const CSS = `
   @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600;700&display=swap');
 
@@ -426,49 +307,27 @@ const CSS = `
     margin-bottom: 2rem;
   }
 
-  /* Step tracker */
-  .rg-track { display: flex; flex-direction: column; gap: 0; flex: 1; }
-  .rg-track-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    position: relative;
-    padding-bottom: 20px;
-  }
-  .rg-track-item:last-child { padding-bottom: 0; }
-  .rg-track-dot {
-    width: 28px; height: 28px;
+  /* Checklist */
+  .rg-checklist { display: flex; flex-direction: column; gap: 12px; margin-bottom: auto; }
+  .rg-check-item { display: flex; align-items: center; gap: 10px; }
+  .rg-check-dot {
+    width: 22px; height: 22px;
     border-radius: 50%;
+    background: var(--green-dim);
+    border: 1px solid rgba(0,212,170,0.3);
+    color: var(--green);
+    font-size: 10px;
     display: flex; align-items: center; justify-content: center;
-    font-size: 12px; font-weight: 700;
     flex-shrink: 0;
-    position: relative;
-    z-index: 1;
-    transition: all 0.2s;
   }
-  .rg-track-done .rg-track-dot   { background: var(--green);       color: #060b14; }
-  .rg-track-active .rg-track-dot { background: var(--accent-dim);  color: var(--accent); border: 1.5px solid var(--accent); }
-  .rg-track-pending .rg-track-dot{ background: #111d30;            color: var(--muted);  border: 1px solid var(--border); }
-  .rg-track-num { font-size: 11px; font-weight: 700; }
-  .rg-track-info { padding-top: 4px; }
-  .rg-track-label { font-size: 12px; font-weight: 600; }
-  .rg-track-done .rg-track-label   { color: var(--green); }
-  .rg-track-active .rg-track-label { color: var(--accent); }
-  .rg-track-pending .rg-track-label{ color: var(--muted); }
-  .rg-track-line {
-    position: absolute;
-    left: 13px; top: 28px;
-    width: 1px; height: calc(100% - 28px);
-    background: var(--border);
-  }
-  .rg-track-line-done { background: var(--green); opacity: 0.4; }
+  .rg-check-text { font-size: 13px; color: var(--soft); }
 
   .rg-left-footer {
     padding-top: 1.5rem;
     border-top: 1px solid var(--border);
     font-size: 12px;
     color: var(--muted);
-    margin-top: auto;
+    margin-top: 2rem;
   }
   .rg-link { color: var(--accent); font-weight: 700; cursor: pointer; }
   .rg-link:hover { color: #7dd3fc; }
@@ -482,39 +341,17 @@ const CSS = `
     overflow-y: auto;
   }
 
-  /* Mobile header (hidden on desktop) */
+  /* Mobile header */
   .rg-mobile-header {
     display: none;
     padding: 16px 20px;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
     align-items: center;
-    justify-content: space-between;
   }
-  .rg-mobile-brand { font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing:.08em; text-transform: uppercase; }
-  .rg-mobile-pills { display: flex; gap: 6px; }
-  .rg-mobile-pill {
-    width: 28px; height: 28px;
-    border-radius: 50%;
-    border: 1px solid var(--border);
-    background: #111d30;
-    color: var(--muted);
+  .rg-mobile-brand {
     font-size: 11px; font-weight: 700;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .rg-mobile-pill.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
-  .rg-mobile-pill.done   { border-color: var(--green);  color: var(--green);  background: var(--green-dim); }
-
-  /* Progress bar */
-  .rg-progress-track {
-    height: 3px;
-    background: var(--border);
-    flex-shrink: 0;
-  }
-  .rg-progress-fill {
-    height: 100%;
-    background: linear-gradient(90deg, var(--accent), var(--green));
-    transition: width 0.4s ease;
+    color: var(--accent); letter-spacing:.08em; text-transform: uppercase;
   }
 
   /* Step header */
@@ -537,14 +374,6 @@ const CSS = `
   }
   .rg-step-title { font-size: 15px; font-weight: 700; color: var(--txt); }
   .rg-step-sub   { font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .rg-step-counter {
-    margin-left: auto;
-    font-size: 22px;
-    font-family: 'DM Serif Display', serif;
-    color: var(--accent);
-    white-space: nowrap;
-  }
-  .rg-step-counter span { font-family: 'DM Sans', sans-serif; font-size: 12px; color: var(--muted); }
 
   /* Form body */
   .rg-form-body {
@@ -584,7 +413,6 @@ const CSS = `
   }
   .rg-input:focus { border-color: var(--accent); }
   .rg-input::placeholder { color: #2a3d5a; }
-  .rg-select { appearance: none; cursor: pointer; }
 
   /* Section divider */
   .rg-section-divider {
@@ -598,66 +426,6 @@ const CSS = `
     border-bottom: 1px solid var(--border);
   }
 
-  /* Doc grid */
-  .rg-doc-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
-  .rg-doc-box {
-    border: 1.5px dashed var(--border);
-    border-radius: 12px;
-    padding: 14px 14px;
-    cursor: pointer;
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    background: #060b14;
-    transition: border-color 0.2s, background 0.2s;
-  }
-  .rg-doc-box:hover { border-color: var(--muted); }
-  .rg-doc-uploaded {
-    border-style: solid;
-    border-color: var(--green);
-    background: var(--green-dim);
-  }
-  .rg-doc-icon { font-size: 22px; flex-shrink: 0; line-height: 1; }
-  .rg-doc-name { font-size: 12px; font-weight: 600; color: var(--txt); margin-bottom: 3px; }
-  .rg-doc-hint { font-size: 10.5px; color: var(--muted); line-height: 1.4; word-break: break-all; }
-
-  /* Programme */
-  .rg-prog-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--soft); margin-bottom: 10px; }
-  .rg-prog-list  { display: flex; flex-direction: column; gap: 8px; }
-  .rg-prog-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 14px;
-    border-radius: 12px;
-    border: 1.5px solid var(--border);
-    background: #060b14;
-    cursor: pointer;
-    transition: border-color 0.2s, background 0.2s;
-  }
-  .rg-prog-item:hover     { border-color: var(--muted); }
-  .rg-prog-selected       { border-color: var(--accent); background: var(--accent-dim); }
-  .rg-prog-radio          { font-size: 16px; color: var(--muted); flex-shrink: 0; }
-  .rg-prog-selected .rg-prog-radio { color: var(--accent); }
-  .rg-prog-name           { font-size: 13px; font-weight: 600; color: var(--txt); }
-  .rg-prog-selected .rg-prog-name  { color: var(--accent); }
-  .rg-prog-meta           { font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .rg-prog-check          { margin-left: auto; color: var(--accent); font-size: 15px; font-weight: 700; }
-
-  /* Review */
-  .rg-review-block  { margin-bottom: 16px; }
-  .rg-review-title  { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin-bottom: 8px; }
-  .rg-review-row    { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
-  .rg-review-key    { font-size: 12px; color: var(--muted); }
-  .rg-review-val    { font-size: 12px; font-weight: 600; color: var(--txt); }
-  .rg-status-ok     { font-size: 12px; font-weight: 600; color: var(--green); }
-  .rg-status-err    { font-size: 12px; font-weight: 600; color: var(--red); }
-  .rg-warn-box      { background: rgba(251,191,36,0.07); border: 1px solid rgba(251,191,36,0.2); border-radius: 10px; padding: 11px 14px; font-size: 12px; color: #fbbf24; margin-top: 14px; line-height: 1.6; }
-
   /* Footer */
   .rg-form-footer {
     padding: 1rem 1.75rem;
@@ -666,27 +434,20 @@ const CSS = `
     flex-shrink: 0;
   }
   .rg-error-msg { font-size: 12px; color: var(--red); margin-bottom: 10px; }
-  .rg-footer-actions { display: flex; gap: 10px; justify-content: flex-end; }
-  .rg-btn-back {
-    padding: 10px 20px; border-radius: 10px;
-    border: 1px solid var(--border); background: transparent;
-    color: var(--soft); cursor: pointer; font-size: 13px; font-weight: 600;
-    font-family: 'DM Sans', sans-serif; transition: border-color 0.2s;
+  .rg-footer-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
   }
-  .rg-btn-back:hover { border-color: var(--soft); }
-  .rg-btn-next {
-    padding: 10px 22px; border-radius: 10px; border: none;
-    background: var(--accent); color: #060b14;
-    cursor: pointer; font-size: 13px; font-weight: 700;
-    font-family: 'DM Sans', sans-serif; transition: background 0.2s, transform 0.1s;
-  }
-  .rg-btn-next:hover  { background: #7dd3fc; }
-  .rg-btn-next:active { transform: scale(0.98); }
+  .rg-footer-note { font-size: 12px; color: var(--muted); }
   .rg-btn-submit {
     padding: 10px 22px; border-radius: 10px; border: none;
     background: var(--green); color: #060b14;
     cursor: pointer; font-size: 13px; font-weight: 700;
-    font-family: 'DM Sans', sans-serif; transition: background 0.2s, transform 0.1s;
+    font-family: 'DM Sans', sans-serif;
+    transition: background 0.2s, transform 0.1s;
+    white-space: nowrap;
   }
   .rg-btn-submit:hover:not(:disabled)  { background: #00f5c5; }
   .rg-btn-submit:active:not(:disabled) { transform: scale(0.98); }
@@ -694,35 +455,63 @@ const CSS = `
 
   /* Success screen */
   .rg-success-root {
-    min-height: 100vh; background: var(--bg);
+    min-height: 100vh;
+    background: var(--bg);
     display: flex; align-items: center; justify-content: center;
     font-family: 'DM Sans', sans-serif;
   }
   .rg-success-card {
-    text-align: center; padding: 3rem 2rem;
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: 20px; max-width: 400px; width: 90%;
+    text-align: center;
+    padding: 3rem 2rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    max-width: 400px;
+    width: 90%;
   }
   .rg-success-icon  { font-size: 48px; margin-bottom: 1rem; }
-  .rg-success-title { font-family: 'DM Serif Display', serif; font-size: 1.6rem; color: var(--txt); margin-bottom: .5rem; }
-  .rg-success-sub   { font-size: 13px; color: var(--muted); margin-bottom: 1.5rem; line-height: 1.6; }
+  .rg-success-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.6rem; color: var(--txt); margin-bottom: .5rem;
+  }
+  .rg-success-sub {
+    font-size: 13px; color: var(--muted);
+    margin-bottom: 1.5rem; line-height: 1.6;
+  }
+
+  /* Redirect progress bar */
+  .rg-redirect-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .rg-redirect-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--green));
+    border-radius: 999px;
+    animation: rg-fill 2s linear forwards;
+  }
+  @keyframes rg-fill {
+    from { width: 0%; }
+    to   { width: 100%; }
+  }
 
   /* ── Responsive ── */
   @media (max-width: 860px) {
     .rg-left { display: none; }
     .rg-mobile-header { display: flex; }
     .rg-right { min-height: 100vh; }
-    .rg-doc-grid { grid-template-columns: 1fr; }
-    .rg-grid2    { grid-template-columns: 1fr; }
-    .rg-form-body { padding: 1.25rem 1rem; }
+    .rg-grid2 { grid-template-columns: 1fr; }
+    .rg-form-body  { padding: 1.25rem 1rem; }
     .rg-step-header { padding: 1rem; }
     .rg-form-footer { padding: 1rem; }
+    .rg-footer-note { display: none; }
   }
 
   @media (max-width: 480px) {
     .rg-step-icon { display: none; }
     .rg-step-title { font-size: 14px; }
-    .rg-step-counter { font-size: 18px; }
-    .rg-btn-back, .rg-btn-next, .rg-btn-submit { font-size: 12px; padding: 9px 16px; }
+    .rg-btn-submit { font-size: 12px; padding: 9px 16px; }
   }
 `;

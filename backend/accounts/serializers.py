@@ -25,6 +25,10 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class SmartTVETTokenSerializer(TokenObtainPairSerializer):
+    # Ensure SimpleJWT validates credentials using our custom user field.
+    # User.USERNAME_FIELD is set to 'email' in accounts/models.py.
+    username_field = User.USERNAME_FIELD
+
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)
@@ -52,15 +56,34 @@ class SmartTVETTokenSerializer(TokenObtainPairSerializer):
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True)
+    # Frontend RegisterPage sends phone_number; make it optional so simple self-registration works.
+    phone_number = serializers.CharField(required=False, allow_blank=True)
 
     class Meta:
         model  = User
-        fields = ['email', 'first_name', 'last_name', 'password']
+        fields = ['email', 'first_name', 'last_name', 'password', 'phone_number']
 
     def create(self, validated_data):
         from accounts.models import Role
+
         student_role = Role.objects.filter(name='STUDENT').first()
-        return User.objects.create_user(role=student_role, **validated_data)
+
+        # Only pass phone_number if the User model/create_user supports it.
+        create_kwargs = dict(validated_data)
+        create_kwargs.pop('phone_number', None)
+
+        user = User.objects.create_user(role=student_role, **create_kwargs)
+
+        if 'phone_number' in validated_data:
+            try:
+                setattr(user, 'phone_number', validated_data.get('phone_number', ''))
+                user.save(update_fields=['phone_number'])
+            except Exception:
+                # If the custom user model doesn't have phone_number, ignore.
+                pass
+
+        return user
+
 
 
 class ChangePasswordSerializer(serializers.Serializer):

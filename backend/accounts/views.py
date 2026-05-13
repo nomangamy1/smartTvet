@@ -40,6 +40,9 @@ class LoginView(TokenObtainPairView):
 
     def post(self, request, *args, **kwargs):
         email = request.data.get('email', '')
+        user = None
+
+        # Pre-check to provide clearer 403/401 outcomes
         try:
             user = User.objects.get(email=email)
             if user.is_locked:
@@ -50,11 +53,44 @@ class LoginView(TokenObtainPairView):
         except User.DoesNotExist:
             log_action(None, AuditLog.ACTION_FAILED_LOGIN, request, {'email': email})
             return Response(
-                {'error': 'Invalid credentials.'},
+                {'error': 'Invalid credentials.', 'details': {'email': ['User not found']}},
                 status=status.HTTP_401_UNAUTHORIZED
             )
 
-        response = super().post(request, *args, **kwargs)
+        try:
+            response = super().post(request, *args, **kwargs)
+        except Exception as exc:
+            # SimpleJWT / serializer errors may raise instead of returning a Response.
+            # Normalize into a consistent 401 payload for the frontend.
+            details = {}
+            status_code = status.HTTP_401_UNAUTHORIZED
+
+            if hasattr(exc, 'detail'):
+                details = exc.detail
+            elif hasattr(exc, 'args') and exc.args:
+                details = {'error': str(exc.args[0])}
+
+            # Update lock counters if we have a user
+            if user is not None:
+                user.failed_login_attempts += 1
+                if user.failed_login_attempts >= 5:
+                    user.is_locked = True
+                user.save(update_fields=['failed_login_attempts', 'is_locked'])
+                log_action(user, AuditLog.ACTION_FAILED_LOGIN, request, {'details': details})
+
+            return Response(
+                {
+                    'error': 'Login failed',
+                    'details': details,
+                    'user_state': {
+                        'is_active': getattr(user, 'is_active', None),
+                        'is_locked': getattr(user, 'is_locked', None),
+                        'must_change_password': getattr(user, 'must_change_password', None),
+                        'role': getattr(getattr(user, 'role', None), 'name', None),
+                    },
+                },
+                status=status_code,
+            )
 
         if response.status_code == 200:
             user.failed_login_attempts = 0
@@ -74,13 +110,26 @@ class LoginView(TokenObtainPairView):
                 'department_code':      user.department.code if user.department else None,
                 'must_change_password': user.must_change_password,
             }
-        else:
+            return response
+
+        # Non-200 response: normalize debug payload if possible
+        if user is not None:
             user.failed_login_attempts += 1
             if user.failed_login_attempts >= 5:
                 user.is_locked = True
             user.save(update_fields=['failed_login_attempts', 'is_locked'])
             log_action(user, AuditLog.ACTION_FAILED_LOGIN, request)
 
+        response.data = {
+            'error': 'Login failed',
+            'details': response.data,
+            'user_state': {
+                'is_active': getattr(user, 'is_active', None),
+                'is_locked': getattr(user, 'is_locked', None),
+                'must_change_password': getattr(user, 'must_change_password', None),
+                'role': getattr(getattr(user, 'role', None), 'name', None),
+            },
+        }
         return response
 
 

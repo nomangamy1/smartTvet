@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
-import { ProtectedRoute } from './components/ProtectedRoute';
+// import { ProtectedRoute } from './components/ProtectedRoute';
 import LoginPage           from './pages/LoginPage';
 import Unauthorized        from './pages/Unauthorized';
 import RegisterPage        from './pages/RegisterPage';
@@ -31,36 +31,36 @@ export default function App() {
           <Route path="/login"        element={<LoginPage />} />
           <Route path="/unauthorized" element={<Unauthorized />} />
           <Route path="/register"     element={<RegisterPage />} />
-          <Route path="/dashboard/principal" element={<ProtectedRoute allowedRoles={PRINCIPAL_ROLES}><PrincipalDashboard /></ProtectedRoute>} />
-          <Route path="/dashboard/registrar" element={<ProtectedRoute allowedRoles={['REGISTRAR']}><RegistrarDashboard /></ProtectedRoute>} />
-          <Route path="/dashboard/hod"       element={<ProtectedRoute allowedRoles={['HOD']}><HODDashboard /></ProtectedRoute>} />
-          <Route path="/dashboard/trainer"   element={<ProtectedRoute allowedRoles={['TRAINER']}><TrainerDashboard /></ProtectedRoute>} />
-          <Route path="/dashboard/student"   element={<ProtectedRoute allowedRoles={['STUDENT','ALUMNI']}><StudentDashboard /></ProtectedRoute>} />
-          <Route path="/dashboard/finance"   element={<ProtectedRoute allowedRoles={['FINANCE_OFFICER']}><FinancePage /></ProtectedRoute>} />
-          <Route path="/dashboard/trainer/competencies"  element={<ProtectedRoute allowedRoles={STAFF_ROLES}><CompetencyTracker /></ProtectedRoute>} />
-          <Route path="/dashboard/student/competencies"  element={<ProtectedRoute allowedRoles={['STUDENT']}><CompetencyTracker /></ProtectedRoute>} />
-          <Route path="/dashboard/trainer/attendance"    element={<ProtectedRoute allowedRoles={STAFF_ROLES}><AttendancePage /></ProtectedRoute>} />
-          <Route path="/dashboard/student/attendance"    element={<ProtectedRoute allowedRoles={['STUDENT']}><AttendancePage /></ProtectedRoute>} />
-          <Route path="/dashboard/student/workshop"      element={<ProtectedRoute allowedRoles={['STUDENT']}><WorkshopPage /></ProtectedRoute>} />
-          <Route path="/dashboard/trainer/workshop"      element={<ProtectedRoute allowedRoles={['TRAINER']}><WorkshopPage /></ProtectedRoute>} />
-          <Route path="/dashboard/hod/workshop"          element={<ProtectedRoute allowedRoles={['HOD']}><WorkshopPage /></ProtectedRoute>} />
-          <Route path="/dashboard/principal/workshop"    element={<ProtectedRoute allowedRoles={[...PRINCIPAL_ROLES,'REGISTRAR']}><WorkshopPage /></ProtectedRoute>} />
-          <Route path="/dashboard/student/finance"       element={<ProtectedRoute allowedRoles={['STUDENT']}><FinancePage /></ProtectedRoute>} />
-          <Route path="/dashboard/finance/finance"       element={<ProtectedRoute allowedRoles={['FINANCE_OFFICER']}><FinancePage /></ProtectedRoute>} />
-          <Route path="/dashboard/registrar/finance"     element={<ProtectedRoute allowedRoles={['REGISTRAR']}><FinancePage /></ProtectedRoute>} />
-          <Route path="/dashboard/principal/finance"     element={<ProtectedRoute allowedRoles={PRINCIPAL_ROLES}><FinancePage /></ProtectedRoute>} />
-          <Route path="/dashboard/student/assessment"    element={<ProtectedRoute allowedRoles={['STUDENT','ALUMNI']}><AssessmentPage /></ProtectedRoute>} />
-          <Route path="/dashboard/registrar/assessment"  element={<ProtectedRoute allowedRoles={MANAGEMENT_ROLES}><AssessmentPage /></ProtectedRoute>} />
-          <Route path="/dashboard/principal/assessment"  element={<ProtectedRoute allowedRoles={PRINCIPAL_ROLES}><AssessmentPage /></ProtectedRoute>} />
-          <Route path="/dashboard/trainer/assessment"    element={<ProtectedRoute allowedRoles={['HOD','TRAINER']}><AssessmentPage /></ProtectedRoute>} />
-          <Route path="/dashboard/principal/analytics"   element={<ProtectedRoute allowedRoles={PRINCIPAL_ROLES}><AnalyticsDashboard /></ProtectedRoute>} />
-          <Route path="/dashboard/hod/analytics"         element={<ProtectedRoute allowedRoles={['HOD']}><AnalyticsDashboard /></ProtectedRoute>} />
-          <Route path="/dashboard/student/jobs"          element={<ProtectedRoute allowedRoles={['STUDENT','ALUMNI']}><JobsPage /></ProtectedRoute>} />
-          <Route path="/dashboard/principal/jobs"        element={<ProtectedRoute allowedRoles={ALL_STAFF}><JobsPage /></ProtectedRoute>} />
-          <Route path="/dashboard/trainer/jobs"          element={<ProtectedRoute allowedRoles={['HOD','TRAINER']}><JobsPage /></ProtectedRoute>} />
-          <Route path="/dashboard/student/alumni"        element={<ProtectedRoute allowedRoles={['STUDENT','ALUMNI']}><AlumniPage /></ProtectedRoute>} />
-          <Route path="/dashboard/principal/alumni"      element={<ProtectedRoute allowedRoles={PRINCIPAL_ROLES}><AlumniPage /></ProtectedRoute>} />
-          <Route path="/dashboard/registrar/alumni"      element={<ProtectedRoute allowedRoles={['REGISTRAR']}><AlumniPage /></ProtectedRoute>} />
+          <Route path="/dashboard/principal" element={<PrincipalDashboard />} />
+          <Route path="/dashboard/registrar" element={<RegistrarDashboard />} />
+          <Route path="/dashboard/hod" element={<HODDashboard />} />
+          <Route path="/dashboard/trainer" element={<TrainerDashboard />} />
+          <Route path="/dashboard/student" element={<StudentDashboard />} />
+          <Route path="/dashboard/finance" element={<FinancePage />} />
+          <Route path="/dashboard/trainer/competencies" element={<CompetencyTracker />} />
+          <Route path="/dashboard/student/competencies" element={<CompetencyTracker />} />
+          <Route path="/dashboard/trainer/attendance" element={<AttendancePage />} />
+          <Route path="/dashboard/student/attendance" element={<AttendancePage />} />
+          <Route path="/dashboard/student/workshop" element={<WorkshopPage />} />
+          <Route path="/dashboard/trainer/workshop" element={<WorkshopPage />} />
+          <Route path="/dashboard/hod/workshop" element={<WorkshopPage />} />
+          <Route path="/dashboard/principal/workshop" element={<WorkshopPage />} />
+          <Route path="/dashboard/student/finance" element={<FinancePage />} />
+          <Route path="/dashboard/finance/finance" element={<FinancePage />} />
+          <Route path="/dashboard/registrar/finance" element={<FinancePage />} />
+          <Route path="/dashboard/principal/finance" element={<FinancePage />} />
+          <Route path="/dashboard/student/assessment" element={<AssessmentPage />} />
+          <Route path="/dashboard/registrar/assessment" element={<AssessmentPage />} />
+          <Route path="/dashboard/principal/assessment" element={<AssessmentPage />} />
+          <Route path="/dashboard/trainer/assessment" element={<AssessmentPage />} />
+          <Route path="/dashboard/principal/analytics" element={<AnalyticsDashboard />} />
+          <Route path="/dashboard/hod/analytics" element={<AnalyticsDashboard />} />
+          <Route path="/dashboard/student/jobs" element={<JobsPage />} />
+          <Route path="/dashboard/principal/jobs" element={<JobsPage />} />
+          <Route path="/dashboard/trainer/jobs" element={<JobsPage />} />
+          <Route path="/dashboard/student/alumni" element={<AlumniPage />} />
+          <Route path="/dashboard/principal/alumni" element={<AlumniPage />} />
+          <Route path="/dashboard/registrar/alumni" element={<AlumniPage />} />
           <Route path="/"  element={<Navigate to="/login" replace />} />
           <Route path="*"  element={<Navigate to="/login" replace />} />
         </Routes>

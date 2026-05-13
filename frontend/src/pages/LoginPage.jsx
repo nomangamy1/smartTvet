@@ -6,8 +6,10 @@ import { getRoleDashboardPath } from '../components/ProtectedRoute';
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -16,9 +18,35 @@ export default function LoginPage() {
     setError(''); setLoading(true);
     try {
       const user = await login(email, password);
-      navigate(getRoleDashboardPath(user.role));
+
+      // If backend validates user as superuser, always send them to Principal Dashboard
+      // (backend responses can vary in casing/field naming)
+      const truthy = (v) => v === true || v === 'true' || v === 1 || v === '1';
+      const isSuperuser =
+        truthy(user?.is_superuser) ||
+        truthy(user?.isSuperuser) ||
+        truthy(user?.superuser) ||
+        truthy(user?.is_superUser);
+
+      if (isSuperuser) {
+        // Superuser/admin always goes to Principal.jsx
+        navigate('/dashboard/principal', { replace: true });
+      } else {
+        navigate(getRoleDashboardPath(user.role), { replace: true });
+      }
     } catch (err) {
-      setError('Access Denied. Please check your institutional credentials.');
+      const details = err?.response?.data?.details;
+      const backendError = err?.response?.data?.error;
+
+      if (details || backendError) {
+        // Show backend-provided hints (e.g., wrong password, user inactive, etc.)
+        setError(
+          `${backendError || 'Access Denied'}` +
+          `${details ? `: ${JSON.stringify(details)}` : ''}`
+        );
+      } else {
+        setError('Access Denied. Please check your institutional credentials.');
+      }
     } finally {
       setLoading(false);
     }
@@ -242,20 +270,42 @@ export default function LoginPage() {
             </div>
 
             <div className="field">
-              <div className="field-row">
+              <div className="field-row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                 <label>Password</label>
                 <span className="reset-link" onClick={() => navigate('/change-password?forgot=1')}>
                   Reset Password
                 </span>
               </div>
-              <input
-                className="login-input"
-                type="password"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder="••••••••"
-                required
-              />
+              <div style={{ position: 'relative' }}>
+                <input
+                  className="login-input"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  required
+                  style={{ paddingRight: 44 }}
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword(v => !v)}
+                  style={{
+                    position: 'absolute',
+                    right: 8,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    color: '#38bdf8',
+                    cursor: 'pointer',
+                    fontSize: '1.1rem',
+                    padding: 0,
+                  }}
+                >
+                  {showPassword ? '🙈' : '👁️'}
+                </button>
+              </div>
             </div>
 
             <button className="login-btn" disabled={loading}>

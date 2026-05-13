@@ -76,9 +76,11 @@ DATABASES = {
         'ENGINE':   'django.db.backends.mysql',
         'NAME':     os.environ.get('DB_NAME', 'smarttvet'),
         'USER':     os.environ.get('DB_USER', 'smarttvet_user'),
-        'PASSWORD': os.environ.get('DB_PASSWORD', 'smarttvet_pass'),
-        'HOST':     os.environ.get('DB_HOST', 'db'),
+        'PASSWORD': os.environ.get('DB_PASSWORD', '12345678'),
+        # Default DB_HOST should work for local dev on Windows (no docker DNS)
+        'HOST':     os.environ.get('DB_HOST', '127.0.0.1'),
         'PORT':     os.environ.get('DB_PORT', '3306'),
+
         'OPTIONS':  {'charset': 'utf8mb4'},
     }
 }

@@ -11,6 +11,8 @@ from .registrar_views import (
 )
 
 urlpatterns = [
+    # Frontend expects POST /api/students/register/
+    path('register/', FullRegistrationView.as_view(), name='student-register'),
     path('register/full/', FullRegistrationView.as_view(), name='student-register-full'),
     path('', StudentListView.as_view(), name='student-list'),
     path('applications/', ApplicationListView.as_view(), name='application-list'),
