@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-const IMAGES = ['/I1.jpg', '/I2.jpg'];
+const IMAGES = ['/I1.png', '/I2.png'];
 
 const STATS = [
   { num: '4,200+', label: 'Students enrolled' },
