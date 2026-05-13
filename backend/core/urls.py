@@ -12,7 +12,6 @@ urlpatterns = [
     path('api/auth/',        include('accounts.urls')),
 
     # ── Module 1 — Student Registration + AI Placement ───────
-    path('api/students/',    include('students.urls')),
     path('api/programmes/',  include('programmes.urls')),
 
     # ── Module 2 — CBET Competency Tracker ───────────────────
