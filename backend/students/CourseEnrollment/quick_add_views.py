@@ -14,7 +14,7 @@ class QuickAddStudentView(APIView):
     def post(self, request):
         if _role(request.user) not in ALLOWED_ROLES:
             return Response({'error': 'Permission denied.'}, status=403)
-        from students.Profiling.models import StudentProfile, Enrollment
+        from students.models import StudentProfile, Enrollment
         from programmes.models import Programme
         from accounts.models import User, Role
         data = request.data
@@ -81,7 +81,7 @@ class BulkActivateView(APIView):
     def post(self, request):
         if _role(request.user) not in ALLOWED_ROLES:
             return Response({'error': 'Permission denied.'}, status=403)
-        from students.Profiling.models import StudentProfile
+        from students.models import StudentProfile
         student_ids = request.data.get('student_ids',[])
         if not student_ids:
             return Response({'error': 'student_ids list is required.'}, status=400)
@@ -103,7 +103,7 @@ class StudentStatsView(APIView):
     def get(self, request):
         if _role(request.user) not in ALLOWED_ROLES:
             return Response({'error': 'Permission denied.'}, status=403)
-        from students.Profiling.models import StudentProfile
+        from students.models import StudentProfile
         qs = StudentProfile.objects.all()
         return Response({
             'total':     qs.count(),
