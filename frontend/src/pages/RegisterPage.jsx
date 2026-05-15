@@ -67,7 +67,7 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(null);
-  const [p, setP_] = useState({ first_name: '', last_name: '', email: '', password: '', confirm_password: '', date_of_birth: '', gender: '', phone_number: '', alternative_phone: '', county: '', sub_county: '', national_id: '', nationality: 'Kenyan', religion: '', marital_status: 'S', kcse_mean_grade: '', kcse_year: '', kcse_index_number: '', kcse_points: '', previous_institution: '', areas_of_interest: '', intake_month: '', intake_year: new Date().getFullYear(), kin_name: '', kin_relationship: '', kin_phone: '', kin_id: '' });
+  const [p, setP_] = useState({ first_name: '', last_name: '', email: '', password: '', confirm_password: '', date_of_birth: '', gender: '', phone_number: '', county: '', intake_month: '', intake_year: new Date().getFullYear() });
   const [docs, setDocs] = useState({});
   const [programmeId, setProg] = useState('');
 

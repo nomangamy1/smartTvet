@@ -55,6 +55,7 @@ class AIPlacementView(APIView):
 # ── Self Registration ─────────────────────────────────────────
 
 class StudentSelfRegisterView(APIView):
+    permission_classes = [permissions.AllowAny]
     """
     POST /api/students/register/
     Full self-registration. Runs AI placement, creates all records atomically.
@@ -161,27 +162,29 @@ class StudentListView(generics.ListAPIView):
         return qs.order_by('-created_at')
 class StudentApprovalView(APIView):
     """
-    POST /api/students/approve/<admission_number>/
-    Registrar flips student from PENDING to ADMITTED.
+    POST /api/students/approve/<pk>/
+    Registrar flips student from PENDING to ADMITTED and assigns Admission Number.
     """
     permission_classes = [permissions.IsAuthenticated]
 
-    def post(self, request, admission_number):
+    def post(self, request, pk):
         if request.user.role.name not in ['REGISTRAR', 'PRINCIPAL']:
             return Response({'error': 'Unauthorized'}, status=403)
 
-        profile = get_object_or_404(StudentProfile, admission_number=admission_number)
+        from students.Profiling.models import StudentProfile
+        profile = get_object_or_404(StudentProfile, pk=pk)
         
-        # 1. Update Profile Status
+        # Trigger the logic added to the model
+        profile.generate_and_assign_adm()
+        
         profile.status = 'ADMITTED'
         profile.save()
 
-        # 2. Activate the User Account
         user = profile.user
         user.is_active = True
         user.save()
 
         return Response({
-            'message': f'Student {profile.admission_number} approved and activated.',
+            'message': f'Student approved with Admission No: {profile.admission_number}',
             'status': profile.status
         })

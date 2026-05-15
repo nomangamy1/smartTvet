@@ -9,7 +9,7 @@ urlpatterns = [
     path('me/',                             StudentProfileView.as_view(),        name='student-me'),
     path('',                                StudentListView.as_view(),           name='student-list'),
     path('<str:admission_number>/',         StudentDetailView.as_view(),         name='student-detail'),
-    path('register/full/',                  FullRegistrationView.as_view(),      name='student-register-full'),
+    path('register/',                  FullRegistrationView.as_view(),      name='student-register-full'),
     path('documents/upload/',               DocumentUploadView.as_view(),        name='document-upload'),
     path('my-application/',                 MyApplicationStatusView.as_view(),   name='my-application'),
     path('applications/',                   ApplicationListView.as_view(),       name='applications'),
@@ -24,5 +24,5 @@ urlpatterns = [
 # Registrar Approval Route
 from .views import StudentApprovalView
 urlpatterns += [
-    path('approve/<str:admission_number>/', StudentApprovalView.as_view(), name='approve-student'),
+    path('approve/<int:pk>/', StudentApprovalView.as_view(), name='approve-student'),
 ]

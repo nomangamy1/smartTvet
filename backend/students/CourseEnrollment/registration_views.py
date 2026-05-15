@@ -1,3 +1,5 @@
+from django.shortcuts import get_object_or_404
+from rest_framework import permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -14,6 +16,8 @@ def _check_docs_complete(student):
     return {'complete': len(missing) == 0, 'missing': missing}
 
 class FullRegistrationView(APIView):
+    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.AllowAny]
     @transaction.atomic
     def post(self, request):
         data = request.data

@@ -171,7 +171,7 @@ export default function ApplicationReviewPage() {
                   />
                 </div>
                 <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                  <button onClick={approve} disabled={actioning || confirmAdmission !== selected.admission_number} style={S.btnFill('#00d4aa')}>{actioning ? 'Processing...' : '✓ Approve & Activate Student'}</button>
+                  <button onClick={approve} disabled={actioning} style={S.btnFill('#00d4aa')}>{actioning ? 'Processing...' : '✓ Approve & Activate Student'}</button>
                   <button onClick={() => setShowReject(true)} style={S.btn('#ef4444')}>✗ Return for Corrections</button>
                 </div>
               </div>
