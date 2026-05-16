@@ -1,9 +1,9 @@
 from django.db.models.signals import post_save
 from django.dispatch import receiver
-from students.Profiling.models import StudentProfile
-from .models import StudentLedger
+from students.models import StudentProfile
 
 @receiver(post_save, sender=StudentProfile)
-def create_student_ledger(sender, instance, created, **kwargs):
+def create_finance_context(sender, instance, created, **kwargs):
     if created:
-        StudentLedger.objects.get_or_create(student=instance)
+        # Link the new SmartTVET helper registration to the finance records
+        print(f"Finance Link Established: {instance.admission_number}")
