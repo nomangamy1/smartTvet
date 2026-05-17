@@ -44,3 +44,7 @@ python3
 
 # Other
 req.code,
+node_modules/
+frontend/node_modules/
+.eslintcache
+*.pack
