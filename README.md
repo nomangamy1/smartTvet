@@ -5,7 +5,6 @@
 ## 🎯 Mission
 
 To revolutionize TVET education through technology by providing institutions with AI-driven tools for student success, competency tracking, and seamless administrative management.
-SmartTVET acts as a digital companion, bridging the gap between institutional administration and student success through data-driven insights.
 
 ## 🏗️ Architecture
 

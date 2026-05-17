@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../api';
 
 const COUNTIES = ['Nairobi','Mombasa','Kisumu','Nakuru','Eldoret','Thika','Nyeri','Machakos','Kakamega','Kisii','Meru','Garissa','Kitale','Malindi','Uasin Gishu','Other'];
@@ -99,8 +100,7 @@ export default function RegisterPage() {
   };
 
   const submit = async () => {
-    setLoading(true);
-    setError('');
+    setLoading(true); setError('');
     try {
       const fd = new FormData();
       Object.entries(p).forEach(([k, v]) => { if (v) fd.append(k, v); });

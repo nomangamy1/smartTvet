@@ -5,5 +5,4 @@ class FinanceConfig(AppConfig):
     name = 'finance'
 
     def ready(self):
-        # Only importing signals to maintain the internal flow
         import finance.signals
