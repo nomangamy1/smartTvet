@@ -21,21 +21,38 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
     );
   }
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" replace/>;
 
   // Force password change before accessing anything
   if (user.must_change_password) {
-    return <Navigate to="/change-password" replace />;
+    return <Navigate to="/change-password" replace/>;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to="/unauthorized" replace />;
+  // Normalize user role to uppercase string for strict safety checking
+  const userRoleString = typeof user.role === 'object' && user.role !== null 
+    ? (user.role.name || '').toUpperCase().trim()
+    : String(user.role || '').toUpperCase().trim();
+
+  // Normalize allowedRoles array values to uppercase
+  const normalizedAllowedRoles = allowedRoles 
+    ? allowedRoles.map(r => String(r).toUpperCase().trim())
+    : null;
+
+  if (normalizedAllowedRoles && !normalizedAllowedRoles.includes(userRoleString)) {
+    return <Navigate to="/unauthorized" replace/>;
   }
 
   return children;
 };
 
 export const getRoleDashboardPath = (role) => {
+  // Extract string value if nested object instance returned from serializer
+  const parsedRole = typeof role === 'object' && role !== null 
+    ? (role.name || '')
+    : String(role || '');
+
+  const normalizedKey = parsedRole.toUpperCase().trim();
+
   const paths = {
     PRINCIPAL:        '/dashboard/principal',
     DEPUTY_PRINCIPAL: '/dashboard/principal',
@@ -46,5 +63,6 @@ export const getRoleDashboardPath = (role) => {
     HOD:              '/dashboard/hod',
     ALUMNI:           '/dashboard/student',
   };
-  return paths[role] || '/dashboard/student';
+
+  return paths[normalizedKey] || '/dashboard/student';
 };

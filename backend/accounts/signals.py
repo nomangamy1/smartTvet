@@ -6,29 +6,6 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 
-@receiver(post_save, sender='students.Enrollment')
-def notify_application_status(sender, instance, created, **kwargs):
-    """Notify student when their application is approved or rejected."""
-    if not created and instance.status in ('ACTIVE', 'REJECTED'):
-        from accounts.models import notify
-        if instance.status == 'ACTIVE':
-            notify(
-                recipient  = instance.student.user,
-                title      = 'Application approved!',
-                body       = f'Your application for {instance.programme.name} has been approved. Welcome to RVTTI!',
-                notif_type = 'APPLICATION',
-                link       = '/dashboard/student',
-            )
-        elif instance.status == 'REJECTED':
-            notify(
-                recipient  = instance.student.user,
-                title      = 'Application returned for corrections',
-                body       = 'Your application has been returned. Please check the Registrar\'s feedback and resubmit.',
-                notif_type = 'APPLICATION',
-                link       = '/register',
-            )
-
-
 @receiver(post_save, sender='employment.StudentSelfReportedResult')
 def recompute_module_progress_on_verification(sender, instance, created, **kwargs):
     """Recompute module progress when a self-reported result is verified."""

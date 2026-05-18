@@ -21,7 +21,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **kwargs):
         from accounts.models import Role
-        from students.Profiling.models import StudentProfile, Enrollment
+        from students.models import StudentProfile
         from programmes.models import Programme
         from accounts.models import User
 

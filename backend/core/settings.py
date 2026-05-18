@@ -1,4 +1,6 @@
 import os
+import dj_database_url
+import os
 from pathlib import Path
 from datetime import timedelta
 
@@ -73,13 +75,12 @@ WSGI_APPLICATION = 'core.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE':   'django.db.backends.mysql',
-        'NAME':     os.environ.get('DB_NAME', 'smarttvet'),
-        'USER':     os.environ.get('DB_USER', 'smarttvet_user'),
-        'PASSWORD': os.environ.get('DB_PASSWORD', 'smarttvet_pass'),
-        'HOST':     os.environ.get('DB_HOST', 'db'),
-        'PORT':     os.environ.get('DB_PORT', '3306'),
-        'OPTIONS':  {'charset': 'utf8mb4'},
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'smarttvet_db',
+        'USER': 'smarttvet_admin',
+        'PASSWORD': 'securepassword123',
+        'HOST': 'db',
+        'PORT': '5432',
     }
 }
 

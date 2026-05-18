@@ -1,28 +1,25 @@
 FROM python:3.11-slim
 
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
 WORKDIR /app
 
-# Install system dependencies for mysqlclient
-RUN apt-get update && apt-get install -y \
-    default-libmysqlclient-dev \
-    gcc \
+# 1. Force Debian mirrors to use HTTPS to bypass Safaricom's zero-rated proxy redirection
+# 2. Install native system headers and build tools
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources && \
+    apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libpq-dev \
     pkg-config \
+    default-libmysqlclient-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python dependencies first (better Docker layer caching)
-# If requirements.txt hasn't changed, Docker uses the cached layer
-# and skips re-installing — makes rebuilds much faster.
-COPY requirements.txt .
+COPY requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy the rest of the app
-COPY . .
-
-# Make the entrypoint executable
-RUN chmod +x entrypoint.sh
+COPY . /app/
 
 EXPOSE 8000
 
-# Use entrypoint.sh instead of a bare CMD
-# entrypoint.sh handles: wait for DB → migrate → seed → runserver
-ENTRYPOINT ["sh", "entrypoint.sh"]
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]

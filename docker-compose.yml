@@ -1,67 +1,44 @@
+version: '3.8'
+
 services:
   db:
-    image: mysql:8.0
+    image: postgres:15-alpine
     container_name: smarttvet_db
-    restart: always
-    environment:
-      PYTHONPATH: "/usr/local/lib/python3.11/site-packages"
-      DEBUG: True
-      MYSQL_DATABASE:      smarttvet
-      MYSQL_USER:          smarttvet_user
-      MYSQL_PASSWORD:      smarttvet_pass
-      MYSQL_ROOT_PASSWORD: rootpass
-    ports:
-      - "3306:3306"
     volumes:
-      - mysql_data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpass"]
-      interval: 5s
-      timeout: 10s
-      retries: 20
-      start_period: 30s
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=smarttvet_db
+      - POSTGRES_USER=smarttvet_admin
+      - POSTGRES_PASSWORD=securepassword123
+    ports:
+      - "5432:5432"
+
   backend:
     build: ./backend
     container_name: smarttvet_backend
-    restart: always
+    command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - ./backend:/app
-      - /usr/local/lib/python3.11/site-packages/
-      - static_files:/app/staticfiles
-      - media_files:/app/media
     ports:
       - "8000:8000"
     environment:
-      DEBUG:                    "True"
-      SECRET_KEY:               "smarttvet-dev-secret-key-change-in-production"
-      DB_NAME:                  smarttvet
-      DB_USER:                  smarttvet_user
-      DB_PASSWORD:              smarttvet_pass
-      DB_HOST:                  db
-      DB_PORT:                  "3306"
-      JWT_ACCESS_TOKEN_LIFETIME: "60"
-      DJANGO_SETTINGS_MODULE:   core.settings
+      - DATABASE_URL=postgres://smarttvet_admin:securepassword123@db:5432/smarttvet_db
+      - DEBUG=True
     depends_on:
-      db:
-        condition: service_healthy
+      - db
 
   frontend:
     build: ./frontend
     container_name: smarttvet_frontend
-    restart: always
     volumes:
-      - ./frontend/src:/app/src
-      - ./frontend/public:/app/public
+      - ./frontend:/app
+      - /app/node_modules
     ports:
       - "3000:3000"
     environment:
-      REACT_APP_API_URL:    "http://localhost:8000"
-      CHOKIDAR_USEPOLLING:  "true"
-      WDS_SOCKET_PORT:      "0"
+      - CHOKIDAR_USECHOKIDAR=true
     depends_on:
       - backend
 
 volumes:
-  mysql_data:
-  static_files:
-  media_files:
+  postgres_data:

@@ -58,7 +58,7 @@ class EnrolmentTrendsView(APIView):
 
     def get(self, request):
         from students.models import StudentProfile
-        from students.Profiling.models import Enrollment
+        
         from programmes.models import Programme
         dept_id = _dept_filter(request.user)
 

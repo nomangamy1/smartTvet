@@ -1,22 +1,17 @@
 from rest_framework import serializers
-from .models import Department, Programme
+from .models import Department, Programme, IntakeGroup
 
 class DepartmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Department
-        fields = ['id', 'code', 'name']
-
-class ProgrammeListSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Programme
-        fields = ['id', 'code', 'name', 'level', 'duration_months', 'is_active']
+        fields = ['id', 'name', 'code', 'description']
 
 class ProgrammeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Programme
-        fields = '__all__'
+        fields = ['id', 'academic_department', 'name', 'code', 'level', 'duration_months', 'is_active']
 
-class DepartmentSerializer(serializers.ModelSerializer):
+class IntakeGroupSerializer(serializers.ModelSerializer):
     class Meta:
-        model = Department
-        fields = '__all__'
+        model = IntakeGroup
+        fields = ['id', 'programme', 'name', 'intake_month', 'intake_year', 'status', 'capacity', 'start_date']
