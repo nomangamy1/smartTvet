@@ -22,7 +22,7 @@ class AlumniListView(views.APIView):
         alumni = AlumniProfile.objects.select_related('user').all()
         data = [{
             "id": a.id, 
-            "name": f"{a.user.first_name} {a.user.last_name}" if a.user.first_name else a.user.username,
+            "name": f"{a.user.first_name} {a.user.last_name}" if a.user.first_name else a.user.email,
             "role": getattr(a, 'current_role', 'Graduate'), 
             "company": getattr(a, 'current_company', 'N/A'),
             "sector": getattr(a, 'industry_sector', 'Technical'), 

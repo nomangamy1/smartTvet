@@ -14,9 +14,9 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
         password = attrs.get('password')
         
         # Authenticate using the custom EmailBackend
-        user = authenticate(username=email, password=password)
+        user = authenticate(email=email, password=password)
         
         if user is None:
             raise serializers.ValidationError('No active account found with the given credentials.')
             
-        return super().validate({'username': email, 'password': password})
+        return super().validate({'email': email, 'password': password})
