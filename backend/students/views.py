@@ -38,8 +38,8 @@ class DirectStudentSignupView(APIView):
 
             # 1. Instantiate user account record
             user = User.objects.create_user(
+                username=email,
                 email=email, 
-                password=password,
                 first_name=first_name, 
                 last_name=last_name
             )
@@ -48,6 +48,7 @@ class DirectStudentSignupView(APIView):
                 Role = apps.get_model('accounts', 'Role')
                 student_role, _ = Role.objects.get_or_create(name='Student')
                 user.role = student_role
+                user.set_password(password)
                 user.save()
             except Exception:
                 pass 

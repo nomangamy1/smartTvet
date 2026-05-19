@@ -54,7 +54,7 @@ export default function AttachmentPage() {
   const studentNav = [
     { icon:'⬡', label:'Dashboard',    path:'/dashboard/student' },
     { icon:'🔗', label:'Attachment',   path:'/dashboard/student/attachment' },
-    { icon:'💼', label:'Jobs',         path:'/dashboard/student/jobs' },
+    { icon:'💼', label:'Jobs',          path:'/dashboard/student/jobs' },
     { icon:'🎓', label:'Assessment',   path:'/dashboard/student/assessment' },
   ];
   const staffNav = [
@@ -172,7 +172,7 @@ function PlacementStatus({ placement, loading, onRefresh }) {
               {[
                 ['🏢', 'Company',    p.company],
                 ['📍', 'Location',   p.company_county],
-                ['⚙️', 'Sector',     SECTOR_LABELS[p.sector] || p.sector],
+                ['⚙️', 'Sector',      SECTOR_LABELS[p.sector] || p.sector],
                 ['📅', 'Start',      p.start_date || '—'],
                 ['📅', 'End',        p.end_date || '—'],
                 ['⏱️', 'Duration',   p.expected_weeks ? `${p.expected_weeks} weeks` : '—'],
@@ -193,7 +193,7 @@ function PlacementStatus({ placement, loading, onRefresh }) {
             <div style={S.title}>Supervisor</div>
             <div style={{ marginTop:10, display:'flex', flexDirection:'column', gap:8 }}>
               {[
-                ['👤', 'Name',  p.supervisor_name  || '—'],
+                ['👤', 'Name', p.supervisor_name  || '—'],
                 ['📱', 'Phone', p.supervisor_phone || '—'],
                 ['📊', 'Score', p.supervisor_score ? `${p.supervisor_score}/10` : 'Not yet rated'],
               ].map(([icon, k, v]) => (
@@ -464,7 +464,7 @@ function WeeklyReports({ placement }) {
                     <span style={S.tag(r.report_type==='FINAL'?'#a78bfa':r.report_type==='MONTHLY'?'#3b82f6':'#00d4aa')}>
                       {r.report_type}
                     </span>
-                    {r.week_number && <span style={{ fontSize:'0.7rem', color:'#4a6080', marginLeft:8 }}>Week {r.week_number}</span>}
+                    {r.week_number && <span style={{ fontSize:'0.70rem', color:'#4a6080', marginLeft:8 }}>Week {r.week_number}</span>}
                   </div>
                   <span style={{ fontSize:'0.65rem', color:'#4a6080' }}>
                     {new Date(r.submitted_at).toLocaleDateString('en-KE', { day:'numeric', month:'short', year:'numeric' })}
@@ -527,7 +527,7 @@ function StaffAttachmentView() {
 function AllPlacements() {
   const [placements, setPlacements] = useState([]);
   const [loading, setLoading]       = useState(true);
-  const [filter, setFilter]         = useState('');
+  const [filter, setFilter]          = useState('');
   const [statusFilter, setStatus]   = useState('ALL');
 
   useEffect(() => {
@@ -624,241 +624,164 @@ function SaturationMap() {
           {[['#00d4aa','1 student'],['#f59e0b','2-3 students'],['#ef4444','4+ students (high)']].map(([c,l]) => (
             <div key={l} style={{ display:'flex', gap:5, alignItems:'center' }}>
               <div style={{ width:10, height:10, borderRadius:2, background:c }} />
-              <span style={{ fontSize:'0.62rem', color:'#4a6080' }}>{l}</span>
+              <span style={{ fontSize:'0.68rem', color:'#4a6080' }}>{l}</span>
             </div>
           ))}
         </div>
-      </div>
-
-      {/* Per company */}
-      <div style={S.card}>
-        <div style={{ ...S.title, marginBottom:14 }}>Company Occupancy</div>
-        {data.by_company?.length === 0 ? (
-          <div style={S.empty}>No ongoing placements yet.</div>
-        ) : (
-          <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
-            {data.by_company?.map(c => {
-              const isFull = c.students.length >= c.capacity;
-              return (
-                <div key={c.company} style={{ ...S.card, borderLeft:`3px solid ${isFull?'#ef4444':'#00d4aa'}`, padding:'12px 16px' }}>
-                  <div style={{ display:'flex', justifyContent:'space-between', marginBottom:8 }}>
-                    <div>
-                      <div style={{ fontSize:'0.82rem', fontWeight:700, color:'#fff' }}>{c.company}</div>
-                      <div style={{ fontSize:'0.65rem', color:'#4a6080', marginTop:2 }}>{c.county} · {SECTOR_LABELS[c.sector]||c.sector}</div>
-                    </div>
-                    <div style={{ textAlign:'right' }}>
-                      <span style={S.tag(isFull?'#ef4444':'#00d4aa')}>{c.students.length}/{c.capacity}</span>
-                      {isFull && <div style={{ fontSize:'0.6rem', color:'#ef4444', marginTop:3 }}>At capacity</div>}
-                    </div>
-                  </div>
-                  <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-                    {c.students.map((s, i) => (
-                      <div key={i} style={{ padding:'3px 10px', borderRadius:6, background:'rgba(59,130,246,0.08)', border:'1px solid rgba(59,130,246,0.2)' }}>
-                        <span style={{ fontSize:'0.68rem', color:'#94a3b8' }}>{s.name}</span>
-                        <span style={{ fontSize:'0.62rem', color:'#3b82f6', marginLeft:6 }}>{s.programme}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
     </div>
   );
 }
 
 function AssignStudent() {
-  const [students, setStudents]   = useState([]);
+  const [form, setForm] = useState({ student_id:'', company_id:'', start_date:'', expected_weeks:12 });
+  const [students, setStudents] = useState([]);
   const [companies, setCompanies] = useState([]);
-  const [form, setForm]           = useState({ student_id:'', company_id:'', start_date:'', end_date:'', expected_weeks:12, supervisor_name:'', supervisor_phone:'', supervisor_email:'', notes:'' });
-  const [loading, setLoading]     = useState(false);
-  const [msg, setMsg]             = useState('');
-  const set = (k,v) => setForm(f=>({...f,[k]:v}));
+  const [submitting, setSubmitting] = useState(false);
+  const [msg, setMsg] = useState('');
 
   useEffect(() => {
-    api.get('/students/?status=ACTIVE').then(r => setStudents(r.data)).catch(() => {});
+    api.get('/attachment/unassigned-students/').then(r => setStudents(r.data)).catch(() => {});
     api.get('/attachment/companies/').then(r => setCompanies(r.data)).catch(() => {});
   }, []);
 
-  const submit = async () => {
-    if (!form.student_id || !form.company_id) return setMsg('❌ Student and company required.');
-    setLoading(true); setMsg('');
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.student_id || !form.company_id) return setMsg('❌ Please select both student and company.');
+    setSubmitting(true); setMsg('');
     try {
-      const r = await api.post('/attachment/assign/', form);
-      setMsg(`✅ ${r.data.message}`);
-      setForm(f => ({...f, student_id:'', supervisor_name:'', supervisor_phone:'', supervisor_email:'', notes:''}));
-    } catch(e) { setMsg(`❌ ${e.response?.data?.error || 'Failed.'}`); }
-    setLoading(false);
+      await api.post('/attachment/assign/', form);
+      setMsg('✅ Student assigned successfully.');
+      setForm({ student_id:'', company_id:'', start_date:'', expected_weeks:12 });
+    } catch (err) {
+      setMsg(err.response?.data?.error || '❌ Assignment failed.');
+    }
+    setSubmitting(false);
   };
 
-  const selectedCompany = companies.find(c => String(c.id) === String(form.company_id));
-
   return (
-    <div style={{ maxWidth:560 }}>
+    <div style={S.card}>
+      <div style={S.title}>Assign Student to Company</div>
+      <div style={S.sub}>Manual bypass to confirm or update official industrial placement.</div>
       {msg && <div style={msg.startsWith('✅') ? S.ok : S.err}>{msg}</div>}
-      <div style={S.card}>
-        <div style={S.title}>Assign Student to Company</div>
-        <div style={S.sub}>Manually confirm a student's attachment placement.</div>
-
-        <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
+      <form onSubmit={submit} style={{ display:'flex', flexDirection:'column', gap:12 }}>
+        <div>
+          <label style={S.label}>Select Student</label>
+          <select value={form.student_id} onChange={e => setForm(f=>({...f, student_id:e.target.value}))} style={S.sel}>
+            <option value="">-- Choose Searching Student --</option>
+            {students.map(s => <option key={s.id} value={s.id}>{s.name} ({s.admission_number})</option>)}
+          </select>
+        </div>
+        <div>
+          <label style={S.label}>Select Target Company</label>
+          <select value={form.company_id} onChange={e => setForm(f=>({...f, company_id:e.target.value}))} style={S.sel}>
+            <option value="">-- Choose Company Directory Entry --</option>
+            {companies.map(c => <option key={c.id} value={c.id}>{c.name} - {c.county}</option>)}
+          </select>
+        </div>
+        <div style={S.grid2}>
           <div>
-            <label style={S.label}>Student *</label>
-            <select value={form.student_id} onChange={e => set('student_id',e.target.value)} style={S.sel}>
-              <option value=''>Select student...</option>
-              {students.map(s => <option key={s.id} value={s.id}>{s.full_name} ({s.admission_number})</option>)}
-            </select>
+            <label style={S.label}>Start Date</label>
+            <input type="date" value={form.start_date} onChange={e => setForm(f=>({...f, start_date:e.target.value}))} style={S.inp} />
           </div>
-
           <div>
-            <label style={S.label}>Company *</label>
-            <select value={form.company_id} onChange={e => set('company_id',e.target.value)} style={S.sel}>
-              <option value=''>Select company...</option>
-              {companies.map(c => (
-                <option key={c.id} value={c.id} disabled={c.is_saturated}>
-                  {c.name} — {c.county} {c.is_saturated ? '(FULL)' : `(${c.current_students}/${c.max_students})`}
-                </option>
-              ))}
-            </select>
-            {selectedCompany && (
-              <div style={{ marginTop:5, fontSize:'0.68rem', color: selectedCompany.is_saturated ? '#ef4444' : '#00d4aa' }}>
-                {selectedCompany.is_saturated
-                  ? `⚠ This company is at full capacity (${selectedCompany.max_students} students)`
-                  : `✓ Space available — ${selectedCompany.max_students - selectedCompany.current_students} slot(s) remaining`}
-              </div>
-            )}
-          </div>
-
-          <div style={S.grid2}>
-            <div>
-              <label style={S.label}>Start Date</label>
-              <input type='date' value={form.start_date} onChange={e => set('start_date',e.target.value)} style={S.inp} />
-            </div>
-            <div>
-              <label style={S.label}>End Date</label>
-              <input type='date' value={form.end_date} onChange={e => set('end_date',e.target.value)} style={S.inp} />
-            </div>
-          </div>
-
-          <div>
-            <label style={S.label}>Expected Duration (weeks)</label>
-            <input type='number' value={form.expected_weeks} onChange={e => set('expected_weeks',e.target.value)} style={S.inp} />
-          </div>
-
-          <div style={{ borderTop:'1px solid #111e30', paddingTop:12 }}>
-            <div style={{ fontSize:'0.65rem', color:'#4a6080', fontWeight:700, marginBottom:10 }}>SUPERVISOR DETAILS</div>
-            <div style={S.grid2}>
-              <div>
-                <label style={S.label}>Supervisor Name</label>
-                <input value={form.supervisor_name} onChange={e => set('supervisor_name',e.target.value)} style={S.inp} placeholder='John Ochieng' />
-              </div>
-              <div>
-                <label style={S.label}>Supervisor Phone</label>
-                <input value={form.supervisor_phone} onChange={e => set('supervisor_phone',e.target.value)} style={S.inp} placeholder='07XX XXX XXX' />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label style={S.label}>Notes</label>
-            <textarea value={form.notes} onChange={e => set('notes',e.target.value)} style={{ ...S.inp, minHeight:60, resize:'vertical' }} placeholder='Any special notes about this placement...' />
+            <label style={S.label}>Duration (Weeks)</label>
+            <input type="number" value={form.expected_weeks} onChange={e => setForm(f=>({...f, expected_weeks:e.target.value}))} style={S.inp} min="4" max="24" />
           </div>
         </div>
-
-        <button onClick={submit} disabled={loading} style={{ ...S.btnFill('#00d4aa'), marginTop:16, width:'100%' }}>
-          {loading ? 'Assigning...' : '✓ Confirm Placement'}
+        <button type="submit" disabled={submitting} style={{ ...S.btnFill('#3b82f6'), marginTop:8 }}>
+          {submitting ? 'Assigning...' : 'Confirm Assignment'}
         </button>
-      </div>
+      </form>
     </div>
   );
 }
 
 function CompanyDirectory() {
   const [companies, setCompanies] = useState([]);
-  const [loading, setLoading]     = useState(true);
-  const [showAdd, setShowAdd]     = useState(false);
-  const [filter, setFilter]       = useState('');
-  const [form, setForm]           = useState({ name:'', sector:'ELECTRICAL', county:'', town:'', contact_person:'', contact_phone:'', contact_email:'', website:'', max_students:2 });
-  const [saving, setSaving]       = useState(false);
-  const [msg, setMsg]             = useState('');
-  const set = (k,v) => setForm(f=>({...f,[k]:v}));
+  const [loading, setLoading] = useState(true);
+  const [showAdd, setShowAdd] = useState(false);
+  const [form, setForm] = useState({ name:'', county:'', town:'', sector:'ICT', contact_person:'', contact_phone:'' });
 
-  const load = () => { api.get('/attachment/companies/').then(r => setCompanies(r.data)).catch(() => {}).finally(() => setLoading(false)); };
+  const load = () => {
+    api.get('/attachment/companies/').then(r => setCompanies(r.data)).catch(() => []).finally(() => setLoading(false));
+  };
   useEffect(() => { load(); }, []);
 
-  const filtered = filter
-    ? companies.filter(c => c.name.toLowerCase().includes(filter.toLowerCase()) || c.county.toLowerCase().includes(filter.toLowerCase()))
-    : companies;
-
-  const save = async () => {
-    if (!form.name || !form.county) return setMsg('❌ Name and county required.');
-    setSaving(true); setMsg('');
+  const addCompany = async (e) => {
+    e.preventDefault();
     try {
       await api.post('/attachment/companies/', form);
-      setMsg('✅ Company added.');
-      setShowAdd(false); load();
-    } catch(e) { setMsg(`❌ ${e.response?.data?.error||'Failed.'}`); }
-    setSaving(false);
+      setForm({ name:'', county:'', town:'', sector:'ICT', contact_person:'', contact_phone:'' });
+      setShowAdd(false);
+      load();
+    } catch { alert('Failed to create company entry.'); }
   };
 
   return (
     <div>
-      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:14, flexWrap:'wrap', gap:10 }}>
-        <input value={filter} onChange={e => setFilter(e.target.value)} style={{ ...S.inp, maxWidth:260 }} placeholder='Search by name or county...' />
-        <button onClick={() => setShowAdd(!showAdd)} style={S.btnFill('#3b82f6')}>
-          {showAdd ? '✕ Cancel' : '+ Add Company'}
+      <div style={{ display:'flex', justifyContent:'space-between', marginBottom:14 }}>
+        <div style={S.title}>Registered Partners</div>
+        <button onClick={() => setShowAdd(!showAdd)} style={S.btn('#00d4aa')}>
+          {showAdd ? '✕ Close Form' : '➕ Add Company'}
         </button>
       </div>
 
-      {msg && <div style={msg.startsWith('✅') ? S.ok : S.err}>{msg}</div>}
-
       {showAdd && (
-        <div style={{ ...S.card, marginBottom:16, border:'1px solid rgba(59,130,246,0.3)' }}>
-          <div style={{ ...S.title, marginBottom:14 }}>Add New Company</div>
-          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
-            <div style={{ gridColumn:'1/-1' }}><label style={S.label}>Company Name *</label><input value={form.name} onChange={e=>set('name',e.target.value)} style={S.inp} placeholder='e.g. Kenya Power Eldoret' /></div>
-            <div><label style={S.label}>Sector *</label>
-              <select value={form.sector} onChange={e=>set('sector',e.target.value)} style={S.sel}>
-                {Object.entries(SECTOR_LABELS).map(([v,l]) => <option key={v} value={v}>{l}</option>)}
-              </select>
+        <div style={{ ...S.card, marginBottom:16, border:'1px solid #00d4aa40' }}>
+          <form onSubmit={addCompany} style={{ display:'flex', flexDirection:'column', gap:12 }}>
+            <div style={S.grid2}>
+              <div>
+                <label style={S.label}>Company Name *</label>
+                <input required value={form.name} onChange={e => setForm(f=>({...f, name:e.target.value}))} style={S.inp} placeholder="e.g. Safaricom PLC" />
+              </div>
+              <div>
+                <label style={S.label}>Sector</label>
+                <select value={form.sector} onChange={e => setForm(f=>({...f, sector:e.target.value}))} style={S.sel}>
+                  {Object.entries(SECTOR_LABELS).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </div>
             </div>
-            <div><label style={S.label}>County *</label><input value={form.county} onChange={e=>set('county',e.target.value)} style={S.inp} placeholder='e.g. Uasin Gishu' /></div>
-            <div><label style={S.label}>Town</label><input value={form.town} onChange={e=>set('town',e.target.value)} style={S.inp} placeholder='e.g. Eldoret' /></div>
-            <div><label style={S.label}>Contact Person</label><input value={form.contact_person} onChange={e=>set('contact_person',e.target.value)} style={S.inp} placeholder='HR Manager name' /></div>
-            <div><label style={S.label}>Phone</label><input value={form.contact_phone} onChange={e=>set('contact_phone',e.target.value)} style={S.inp} placeholder='07XX XXX XXX' /></div>
-            <div><label style={S.label}>Email</label><input value={form.contact_email} onChange={e=>set('contact_email',e.target.value)} style={S.inp} placeholder='hr@company.com' /></div>
-            <div><label style={S.label}>Max Students</label><input type='number' value={form.max_students} onChange={e=>set('max_students',e.target.value)} style={S.inp} min='1' max='10' /></div>
-            <div style={{ gridColumn:'1/-1' }}><label style={S.label}>Website</label><input value={form.website} onChange={e=>set('website',e.target.value)} style={S.inp} placeholder='https://...' /></div>
-          </div>
-          <button onClick={save} disabled={saving} style={{ ...S.btnFill('#00d4aa'), marginTop:14 }}>{saving?'Saving...':'✓ Add Company'}</button>
+            <div style={S.grid2}>
+              <div>
+                <label style={S.label}>County *</label>
+                <input required value={form.county} onChange={e => setForm(f=>({...f, county:e.target.value}))} style={S.inp} placeholder="e.g. Uasin Gishu" />
+              </div>
+              <div>
+                <label style={S.label}>Town</label>
+                <input value={form.town} onChange={e => setForm(f=>({...f, town:e.target.value}))} style={S.inp} placeholder="e.g. Eldoret" />
+              </div>
+            </div>
+            <div style={S.grid2}>
+              <div>
+                <label style={S.label}>Contact Person Name</label>
+                <input value={form.contact_person} onChange={e => setForm(f=>({...f, contact_person:e.target.value}))} style={S.inp} placeholder="HR / Training Manager" />
+              </div>
+              <div>
+                <label style={S.label}>Contact Phone</label>
+                <input value={form.contact_phone} onChange={e => setForm(f=>({...f, contact_phone:e.target.value}))} style={S.inp} placeholder="07XX..." />
+              </div>
+            </div>
+            <button type="submit" style={S.btnFill('#00d4aa')}>Save Company Entry</button>
+          </form>
         </div>
       )}
 
-      {loading ? <div style={S.empty}>Loading companies...</div> : filtered.length === 0 ? (
-        <div style={S.empty}>No companies in directory yet. Add the first one above.</div>
+      {loading ? <div style={S.empty}>Loading directory...</div> : companies.length === 0 ? (
+        <div style={S.empty}>No partner companies listed yet.</div>
       ) : (
-        <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
-          {filtered.map(c => (
-            <div key={c.id} style={{ ...S.card, borderLeft:`3px solid ${c.is_saturated?'#ef4444':'#00d4aa'}`, padding:'12px 20px' }}>
-              <div style={{ display:'flex', justifyContent:'space-between', flexWrap:'wrap', gap:10 }}>
-                <div>
-                  <div style={{ fontSize:'0.85rem', fontWeight:700, color:'#fff' }}>{c.name}</div>
-                  <div style={{ fontSize:'0.7rem', color:'#4a6080', marginTop:2 }}>
-                    📍 {c.town ? `${c.town}, ` : ''}{c.county} · {SECTOR_LABELS[c.sector]||c.sector}
-                  </div>
-                  {c.contact_person && <div style={{ fontSize:'0.65rem', color:'#2d4a6e', marginTop:2 }}>👤 {c.contact_person} · {c.contact_phone}</div>}
-                  <div style={{ fontSize:'0.62rem', color:'#2d4a6e', marginTop:2 }}>
-                    Hosted: {c.total_hosted} students · Hired after: {c.hire_after_count}
-                  </div>
-                </div>
-                <div style={{ display:'flex', gap:8, alignItems:'center', flexDirection:'column' }}>
-                  <span style={S.tag(c.is_saturated?'#ef4444':'#00d4aa')}>
-                    {c.current_students}/{c.max_students} {c.is_saturated?'FULL':'available'}
-                  </span>
-                  {c.is_verified && <span style={S.tag('#3b82f6')}>✓ Verified</span>}
-                </div>
+        <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
+          {companies.map(c => (
+            <div key={c.id} style={S.card}>
+              <div style={{ fontSize:'0.85rem', fontWeight:700, color:'#fff' }}>{c.name}</div>
+              <div style={{ fontSize:'0.7rem', color:'#4a6080', marginTop:4 }}>
+                📍 {c.town ? `${c.town}, ` : ''}{c.county} · <span style={{ color:'#3b82f6' }}>{SECTOR_LABELS[c.sector] || c.sector}</span>
               </div>
+              {(c.contact_person || c.contact_phone) && (
+                <div style={{ marginTop:10, paddingTop:8, borderTop:'1px solid #111e30', fontSize:'0.72rem', color:'#94a3b8' }}>
+                  📞 {c.contact_person || 'HR'} ({c.contact_phone || 'No phone'})
+                </div>
+              )}
             </div>
           ))}
         </div>

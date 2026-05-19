@@ -1,18 +1,5 @@
-version: '3.8'
 
 services:
-  db:
-    image: postgres:15-alpine
-    container_name: smarttvet_db
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    environment:
-      - POSTGRES_DB=smarttvet_db
-      - POSTGRES_USER=smarttvet_admin
-      - POSTGRES_PASSWORD=securepassword123
-    ports:
-      - "5432:5432"
-
   backend:
     build: ./backend
     container_name: smarttvet_backend
@@ -22,10 +9,10 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=postgres://smarttvet_admin:securepassword123@db:5432/smarttvet_db
+      - DATABASE_URL=postgres://smarttvet_admin:securepassword123@host.docker.internal:5432/smarttvet_db
       - DEBUG=True
-    depends_on:
-      - db
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   frontend:
     build: ./frontend
@@ -39,6 +26,3 @@ services:
       - CHOKIDAR_USECHOKIDAR=true
     depends_on:
       - backend
-
-volumes:
-  postgres_data:

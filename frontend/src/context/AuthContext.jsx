@@ -1,58 +1,33 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import api from '../api';
+import { createContext, useContext, useState } from 'react';
+import { jwtDecode } from 'jwt-decode';
 
-export const AuthContext = createContext(null);
+const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser]       = useState(null);
-  const [loading, setLoading] = useState(true);
+    const [user, setUser] = useState(null);
 
-  const loadUser = useCallback(async () => {
-    const token = localStorage.getItem('access_token');
-    if (!token) { setLoading(false); return; }
-    try {
-      const res = await api.get('/auth/me/');
-      setUser(res.data);
-    } catch {
-      localStorage.clear();
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    const login = async (email, password) => {
+        const response = await fetch('http://localhost:8000/api/auth/login/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+        
+        if (!response.ok) throw new Error('Login failed');
+        
+        const data = await response.json();
+        const decoded = jwtDecode(data.access);
+        const userData = { ...decoded, role: decoded.role };
+        
+        setUser(userData);
+        localStorage.setItem('accessToken', data.access);
+        return userData;
+    };
 
-  useEffect(() => { loadUser(); }, [loadUser]);
-
-  const login = async (email, password) => {
-    const res = await api.post('/auth/login/', { email, password });
-    localStorage.setItem('access_token',  res.data.access);
-    localStorage.setItem('refresh_token', res.data.refresh);
-    // If user key exists use it, otherwise fetch from /me/
-    let userData = res.data.user;
-    if (!userData) {
-      const meRes = await api.get('/auth/me/');
-      userData = meRes.data;
-    }
-    setUser(userData);
-    return userData;
-  };
-
-  const logout = async () => {
-    try {
-      const refresh = localStorage.getItem('refresh_token');
-      await api.post('/auth/logout/', { refresh });
-    } catch {}
-    finally {
-      localStorage.clear();
-      setUser(null);
-    }
-  };
-
-  return (
-    <AuthContext.Provider value={{ user, loading, login, logout, loadUser }}>
-      {children}
-    </AuthContext.Provider>
-  );
+    return (
+        <AuthContext.Provider value={{ user, login }}>
+            {children}
+        </AuthContext.Provider>
+    );
 };
-
 export const useAuth = () => useContext(AuthContext);
