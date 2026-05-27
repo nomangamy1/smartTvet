@@ -10,7 +10,7 @@
 import { useState, useEffect, useContext, useRef } from 'react';
 import DashboardLayout from '../components/DashboardLayout';
 import AIAdvisor from '../components/AIAdvisor';
-import { AuthContext } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 import api from '../api';
 
 // ── Style tokens ──────────────────────────────────────────────

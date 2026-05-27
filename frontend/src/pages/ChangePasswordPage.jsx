@@ -7,7 +7,7 @@
  */
 import { useState, useContext } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 import api from '../api';
 
 export default function ChangePasswordPage() {

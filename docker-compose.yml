@@ -1,28 +1,26 @@
-
 services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: smarttvet_db
+      POSTGRES_USER: smarttvet_admin
+      POSTGRES_PASSWORD: securepassword123
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
   backend:
     build: ./backend
-    container_name: smarttvet_backend
-    command: python manage.py runserver 0.0.0.0:8000
-    volumes:
-      - ./backend:/app
+    depends_on:
+      - db
+    environment:
+      DB_HOST: db
     ports:
       - "8000:8000"
-    environment:
-      - DATABASE_URL=postgres://smarttvet_admin:securepassword123@host.docker.internal:5432/smarttvet_db
-      - DEBUG=True
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
 
   frontend:
     build: ./frontend
-    container_name: smarttvet_frontend
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
     ports:
       - "3000:3000"
-    environment:
-      - CHOKIDAR_USECHOKIDAR=true
-    depends_on:
-      - backend
+
+volumes:
+  postgres_data:

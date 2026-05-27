@@ -1,7 +1,7 @@
 import { useState, useEffect, useContext } from 'react';
 import DashboardLayout from '../components/DashboardLayout';
 import AIAdvisor from '../components/AIAdvisor';
-import { AuthContext } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 import api from '../api';
 
 const VIEWS = { SESSIONS: 'sessions', REGISTER: 'register', RISK: 'risk', NEW_SESSION: 'new_session' };

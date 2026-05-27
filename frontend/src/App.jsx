@@ -204,19 +204,21 @@ export default function App() {
             <Route path="/dashboard/registrar/alumni"
               element={<ProtectedRoute allowedRoles={['REGISTRAR']}><AlumniPage /></ProtectedRoute>}
             />
-
-            {/* ── Landing / Fallbacks ───────────────────────────── */}
+			{/* ── Landing / Fallbacks ───────────────────────────── */}
             <Route path="/" element={<LandingPage />} />
+            
+            {/* Principal Management Routes */}
+            <Route path="/dashboard/principal/staff" 
+              element={<ProtectedRoute allowedRoles={['PRINCIPAL', 'DEPUTY_PRINCIPAL']}><StaffManagementPage /></ProtectedRoute>} 
+            />
+            <Route path="/dashboard/principal/hods/add" 
+              element={<ProtectedRoute allowedRoles={['PRINCIPAL']}><AddHODPage /></ProtectedRoute>} 
+            />
+            <Route path="/dashboard/principal/departments/add" 
+              element={<ProtectedRoute allowedRoles={['PRINCIPAL']}><AddDepartmentPage /></ProtectedRoute>} 
+            />
+
             <Route path="*" element={<Navigate to="/" replace />} />
-
-
-            <Route path="/dashboard/principal/staff" element={<ProtectedRoute allowedRoles={["PRINCIPAL"]}> <PrincipalTrainersPage /> </ProtectedRoute>} />
-            <Route path="/dashboard/principal/hods/add" element={<ProtectedRoute allowedRoles={["PRINCIPAL"]}> <AddHODPage /> </ProtectedRoute>} />
-            <Route path="/dashboard/principal/departments/add" element={<ProtectedRoute allowedRoles={["PRINCIPAL"]}> <AddDepartmentPage /> </ProtectedRoute>} />
-
-            <Route path="/dashboard/principal/staff" element={<PrincipalTrainersPage />} />
-            <Route path="/dashboard/principal/hods/add" element={<AddHODPage />} />
-            <Route path="/dashboard/principal/departments/add" element={<AddDepartmentPage />} />
           </Routes>
         </ErrorBoundary>
       </BrowserRouter>

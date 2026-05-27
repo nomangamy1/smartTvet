@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useContext } from 'react';
 import DashboardLayout from '../components/DashboardLayout';
-import { AuthContext } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 import api from '../api';
 
 const S = {

@@ -5,6 +5,8 @@ from rest_framework.permissions import AllowAny
 from django.contrib.auth import get_user_model
 from django.apps import apps
 from .models import StudentProfile
+import traceback
+from django.utils import timezone
 
 User = get_user_model()
 
@@ -37,20 +39,25 @@ class DirectStudentSignupView(APIView):
                 return Response({'error': 'System curriculum configuration table is empty. Please initialize a default department/programme in the Django Admin portal first.'}, status=status.HTTP_400_BAD_REQUEST)
 
             # 1. Instantiate user account record
-            user = User.objects.create_user(
+            user = User(
                 email=email, 
                 first_name=first_name, 
                 last_name=last_name
             )
+            user.set_password(password)
+            user.save(force_insert=True)
+            user.save(force_insert=True)
 
             try:
                 Role = apps.get_model('accounts', 'Role')
                 student_role, _ = Role.objects.get_or_create(name='Student')
                 user.role = student_role
                 user.set_password(password)
+            user.save(force_insert=True)
                 user.save()
-            except Exception:
-                pass 
+            except Exception as e:
+                print(traceback.format_exc())
+                return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
             if hasattr(user, 'phone'):
                 user.phone = phone_number
@@ -62,6 +69,8 @@ class DirectStudentSignupView(APIView):
                 admission_number=admission_number,
                 phone_number=phone_number,
                 programme=fallback_programme,  
+                verification_method='manual', # Add this missing field!
+                registered_at=timezone.now(),
                 fields_of_interest=fields_of_interest
             )
             
@@ -82,7 +91,11 @@ class DirectStudentSignupView(APIView):
             }, status=status.HTTP_201_CREATED)
 
         except Exception as e:
-            return Response({'error': f'Custom User system processing error: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            error_msg = traceback.format_exc()
+            print("--- CRASH DEBUG START ---")
+            print(error_msg)
+            print("--- CRASH DEBUG END ---")
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class VerifyStudentAccountView(APIView):
     permission_classes = [AllowAny]

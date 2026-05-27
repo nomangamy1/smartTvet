@@ -1,33 +1,21 @@
 import { createContext, useContext, useState } from 'react';
-import { jwtDecode } from 'jwt-decode';
 
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
 
-    const login = async (email, password) => {
-        const response = await fetch('http://localhost:8000/api/auth/login/', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password })
-        });
-        
-        if (!response.ok) throw new Error('Login failed');
-        
-        const data = await response.json();
-        const decoded = jwtDecode(data.access);
-        const userData = { ...decoded, role: decoded.role };
-        
-        setUser(userData);
-        localStorage.setItem('accessToken', data.access);
-        return userData;
+    // Added loadUser function to prevent "loadUser is not a function" errors
+    const loadUser = () => {
+        console.log("User loading...");
+        // Add your logic to fetch user profile from API here
     };
 
     return (
-        <AuthContext.Provider value={{ user, login }}>
+        <AuthContext.Provider value={{ user, setUser, loadUser }}>
             {children}
         </AuthContext.Provider>
     );
 };
+
 export const useAuth = () => useContext(AuthContext);

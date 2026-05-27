@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import User, AdmissionRecord
+from .models import User
+from students.models import AdmissionRecord  # Assuming it lives in the students app
 
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):

@@ -85,6 +85,11 @@ DATABASES = {
 }
 
 AUTH_USER_MODEL = 'accounts.User'
+ACCOUNT_AUTHENTICATION_METHOD = 'email'
+
+
+
+
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
@@ -128,7 +133,7 @@ LOGGING = {
     },
     'root': {
         'handlers': ['console'],
-        'level': 'WARNING',
+        'level': 'DEBUG',
     },
 }
 
@@ -144,5 +149,5 @@ SIMPLE_JWT = {
     'USER_ID_CLAIM': 'email',
     'USER_ID_FIELD': 'email',
 }
-AUTHENTICATION_BACKENDS = ['accounts.backends.EmailBackend', 'django.contrib.auth.backends.ModelBackend']
+AUTHENTICATION_BACKENDS = ['accounts.backends.EmailBackend']
 SIMPLE_JWT = {'TOKEN_OBTAIN_SERIALIZER': 'accounts.serializers.EmailTokenObtainPairSerializer'}
