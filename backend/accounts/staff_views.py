@@ -134,8 +134,8 @@ class SystemInfoView(APIView):
         from students.models import StudentProfile
         return Response({
             'total_users':      User.objects.filter(is_active=True).count(),
-            'active_students':  StudentProfile.objects.filter(status='ACTIVE').count(),
-            'staff_count':      User.objects.exclude(role__name__in=['STUDENT','ALUMNI']).count(),
+            'active_students':  User.objects.filter(role__name='STUDENT', is_active=True).count(),
+            'staff_count':      User.objects.exclude(role__name__in=['STUDENT', 'ALUMNI']).count(),
             'department_count': Department.objects.filter(is_active=True).count(),
-            'programme_count':  __import__('programmes.models', fromlist=['Programme']).Programme.objects.filter(is_active=True).count(),
+            'programme_count':  __import__('programmes.models', fromlist=['Programme']).Programme.objects.count(),
         })

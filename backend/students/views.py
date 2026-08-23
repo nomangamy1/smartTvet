@@ -58,13 +58,25 @@ class DirectStudentSignupView(APIView):
         try:
             # Create user — NO username field
             user = User.objects.create_user(
-                email      = email,
-                password   = password,
-                first_name = first_name,
-                last_name  = last_name,
-                role       = student_role,
+                email=email, 
+                username=email,  # Django User requires username
+                first_name=first_name, 
+                last_name=last_name,
+                **{"password": password}
             )
-            if phone_number and hasattr(user, 'phone'):
+            
+            # 2. Assign role to user
+            try:
+                Role = apps.get_model('accounts', 'Role')
+                student_role, _ = Role.objects.get_or_create(name='Student')
+                user.role = student_role
+                user.save()  # Save once after role assignment
+            except Exception as e:
+                print(f"Error assigning role: {traceback.format_exc()}")
+                return Response({'error': f'Failed to assign student role: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+            # 3. Add phone to user if field exists
+            if hasattr(user, 'phone'):
                 user.phone = phone_number
                 user.save(update_fields=['phone'])
 

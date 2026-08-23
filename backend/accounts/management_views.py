@@ -47,7 +47,7 @@ class CreateHODView(APIView):
             role_hod = Role.objects.get(name='HOD')
             user = User.objects.create_user(
                 email=data.get('email'),
-                password=data.get('password', 'Admin@2026'),
+                **{"password": data.get('password', 'Admin@2026')},
                 first_name=data.get('first_name'),
                 last_name=data.get('last_name'),
                 role=role_hod
