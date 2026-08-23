@@ -6,7 +6,9 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)
-        token['role'] = user.role
+        token['role'] = getattr(user.role, 'name', None)
+        token['department_id'] = user.department_id
+        token['department_name'] = user.department.name if user.department else None
         return token
 
     def validate(self, attrs):

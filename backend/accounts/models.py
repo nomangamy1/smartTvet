@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser, UserManager as DjangoUserManager
 from django.core.exceptions import ValidationError
+from django.conf import settings
 
 class CustomUserManager(DjangoUserManager):
     """
@@ -80,13 +81,22 @@ class User(AbstractUser):
     
     # Custom fields
     role = models.ForeignKey(
-        'accounts.Role', 
-        on_delete=models.SET_NULL, 
-        null=True, 
+        'accounts.Role',
+        on_delete=models.SET_NULL,
+        null=True,
         blank=True,
         related_name='users'
     )
-    department = models.CharField(max_length=100, null=True, blank=True)
+    department = models.ForeignKey(
+        'accounts.Department',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='members',
+    )
+    must_change_password = models.BooleanField(default=False)
+    failed_login_attempts = models.IntegerField(default=0)
+    is_locked = models.BooleanField(default=False)
     
     # ========== AUTHENTICATION CONFIGURATION ==========
     # Tell Django to use email for authentication
@@ -109,6 +119,10 @@ class User(AbstractUser):
     
     def __str__(self):
         return self.email
+
+    @property
+    def role_name(self):
+        return getattr(self.role, 'name', None)
     
     def __init__(self, *args, **kwargs):
         """
@@ -165,4 +179,40 @@ class Role(models.Model):
         db_table = 'accounts_role'
         verbose_name = 'Role'
         verbose_name_plural = 'Roles'
+        ordering = ['name']
+
+
+class Department(models.Model):
+    """Canonical department model. HOD and Trainer Users link here via User.department."""
+    name = models.CharField(max_length=255, unique=True)
+    code = models.CharField(max_length=50, unique=True)
+    description = models.TextField(blank=True, default='')
+    is_active = models.BooleanField(default=True)
+    hod = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='hod_of',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def trainer_count(self):
+        return self.members.filter(role__name='TRAINER').count()
+
+    @property
+    def student_count(self):
+        from students.models import StudentProfile
+        return StudentProfile.objects.filter(
+            programme__department=self
+        ).count()
+
+    def __str__(self):
+        return f"{self.code} — {self.name}"
+
+    class Meta:
+        db_table = 'accounts_department'
+        verbose_name = 'Department'
+        verbose_name_plural = 'Departments'
         ordering = ['name']

@@ -1,9 +1,10 @@
 from django.contrib import admin
-from .models import Department, Programme, IntakeGroup, Module, Unit
+from accounts.models import Department
+from .models import Programme, IntakeGroup, Module, Unit
 
 @admin.register(Department)
 class DepartmentAdmin(admin.ModelAdmin):
-    list_display = ('id', 'name', 'code', 'created_at')
+    list_display = ('id', 'name', 'code', 'is_active', 'created_at')
     search_fields = ('name', 'code')
 
 @admin.register(IntakeGroup)

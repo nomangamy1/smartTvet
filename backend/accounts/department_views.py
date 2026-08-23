@@ -78,8 +78,9 @@ class DepartmentListCreateView(APIView):
         if hod_id:
             try:
                 hod = User.objects.get(pk=hod_id, role__name='HOD')
-                dept.hod       = hod
-                hod.department.set([dept])
+                dept.hod = hod
+                hod.department = dept
+                hod.save(update_fields=['department'])
                 dept.save(update_fields=['hod'])
             except User.DoesNotExist:
                 pass
@@ -126,10 +127,10 @@ class AssignHODView(APIView):
 
         # Remove old HOD's department link
         if dept.hod and dept.hod != hod:
-            dept.hod.department.clear()
+            dept.hod.department = None
             dept.hod.save(update_fields=['department'])
-        dept.hod       = hod
-        hod.department.set([dept])
+        dept.hod = hod
+        hod.department = dept
         hod.save(update_fields=['department'])
         dept.save(update_fields=['hod'])
         return Response({'message': f'{hod.get_full_name()} assigned as HOD of {dept.code}.'})
@@ -148,7 +149,8 @@ class AssignTrainerView(APIView):
         except User.DoesNotExist:
             return Response({'error': 'User not found or not a Trainer.'}, status=404)
 
-        trainer.department.set([dept])
+        trainer.department = dept
+        trainer.save(update_fields=['department'])
         return Response({'message': f'{trainer.get_full_name()} assigned to {dept.code}.'})
 
 class RemoveTrainerView(APIView):
@@ -160,7 +162,7 @@ class RemoveTrainerView(APIView):
             return Response({'error': 'Permission denied.'}, status=403)
         try:
             trainer = User.objects.get(pk=request.data.get('trainer_id'))
-            trainer.department.clear()
+            trainer.department = None
             trainer.save(update_fields=['department'])
             return Response({'message': f'{trainer.get_full_name()} removed from department.'})
         except User.DoesNotExist:

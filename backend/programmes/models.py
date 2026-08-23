@@ -1,12 +1,5 @@
 from django.db import models
 
-class Department(models.Model):
-    name = models.CharField(max_length=255, unique=True)
-    code = models.CharField(max_length=50, unique=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return self.name
 
 class IntakeGroup(models.Model):
     name = models.CharField(max_length=100, unique=True) # e.g., "January Intake"
@@ -16,7 +9,7 @@ class IntakeGroup(models.Model):
         return self.name
 
 class Programme(models.Model):
-    department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name='programmes')
+    department = models.ForeignKey('accounts.Department', on_delete=models.CASCADE, related_name='programmes')
     name = models.CharField(max_length=255) # e.g., "Computer Science"
     code = models.CharField(max_length=50, unique=True)
     level = models.CharField(max_length=50, default="Level 6")

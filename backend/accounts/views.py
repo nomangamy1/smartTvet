@@ -2,12 +2,23 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
-from .models import AdmissionRecord, User
+from .models import User
 
 class UserMeView(APIView):
     permission_classes = [IsAuthenticated]
     def get(self, request):
-        return Response({'email': request.user.email, 'role': request.user.role})
+        u = request.user
+        return Response({
+            'id':              u.id,
+            'email':           u.email,
+            'first_name':      u.first_name,
+            'last_name':       u.last_name,
+            'role':            getattr(u.role, 'name', None),
+            'department_id':   u.department_id,
+            'department_name': u.department.name if u.department else None,
+            'department_code': u.department.code if u.department else None,
+            'must_change_password': u.must_change_password,
+        })
 
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
