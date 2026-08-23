@@ -1,8 +1,136 @@
+import traceback
+
+from django.contrib.auth import get_user_model
+from django.apps import apps
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
-from .models import StudentProfile
+
+from .models import StudentProfile, PreallowedAdmission
+
+User = get_user_model()
+
+
+class RegistrarCreateStudentView(APIView):
+    """
+    Staff-only endpoint: Registrar creates a student account directly.
+
+    Used for:
+    - Prior (existing) students who need accounts created on their behalf.
+    - Walk-in registrations where the student cannot self-register.
+
+    The account is created as ACTIVE + verified immediately (no OTP needed)
+    because a staff member is doing the registration.
+    A PreallowedAdmission record is also created/updated automatically.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        role_name = getattr(getattr(request.user, 'role', None), 'name', '')
+        if role_name not in ('Registrar', 'Principal', 'Admin'):
+            return Response(
+                {'error': 'Only Registrar or Principal staff can use this endpoint.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        data = request.data
+        first_name = data.get('first_name', '').strip()
+        last_name = data.get('last_name', '').strip()
+        admission_number = data.get('admission_number', '').strip()
+        email = data.get('email', '').strip().lower()
+        phone_number = data.get('phone_number', '').strip()
+        programme_id = data.get('programme_id')
+        fields_of_interest = data.get('fields_of_interest', [])
+
+        if not all([first_name, last_name, admission_number, email, phone_number]):
+            return Response(
+                {'error': 'Missing required fields: first_name, last_name, admission_number, email, phone_number.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if User.objects.filter(email=email).exists():
+            return Response(
+                {'error': 'An account with this email already exists.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if StudentProfile.objects.filter(admission_number=admission_number).exists():
+            return Response(
+                {'error': 'A student with this admission number already exists.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            Programme = apps.get_model('programmes', 'Programme')
+            if programme_id:
+                try:
+                    programme = Programme.objects.get(id=programme_id)
+                except Programme.DoesNotExist:
+                    return Response({'error': 'Programme not found.'}, status=status.HTTP_400_BAD_REQUEST)
+            else:
+                programme = Programme.objects.first()
+                if not programme:
+                    return Response(
+                        {'error': 'No programmes configured. Add a programme first.'},
+                        status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    )
+
+            # Generate a temporary password the student must change on first login
+            import secrets
+            temp_password = secrets.token_urlsafe(10)
+
+            user = User.objects.create_user(email=email, first_name=first_name, last_name=last_name, must_change_password=True, **{'password': temp_password})
+
+            try:
+                Role = apps.get_model('accounts', 'Role')
+                student_role, _ = Role.objects.get_or_create(name='Student')
+                user.role = student_role
+                user.save()
+            except Exception:
+                user.delete()
+                return Response(
+                    {'error': 'Failed to assign student role.'},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
+
+            profile = StudentProfile.objects.create(
+                user=user,
+                admission_number=admission_number,
+                phone_number=phone_number,
+                programme=programme,
+                verification_method='registrar',
+                status=StudentProfile.STATUS_ACTIVE,
+                is_verified=True,
+                fields_of_interest=fields_of_interest,
+            )
+
+            # Ensure a PreallowedAdmission record exists (mark as claimed)
+            PreallowedAdmission.objects.update_or_create(
+                admission_number=admission_number,
+                defaults={'student_email': email, 'is_claimed': True},
+            )
+
+            return Response(
+                {
+                    'message': 'Student account created successfully by Registrar.',
+                    'admission_number': admission_number,
+                    'email': email,
+                    'user_id': user.id,
+                    'status': profile.status,
+                    'temp_password': temp_password,
+                    'note': 'Share the temp_password with the student securely. They must change it on first login.',
+                },
+                status=status.HTTP_201_CREATED,
+            )
+
+        except Exception:
+            print(traceback.format_exc())
+            return Response(
+                {'error': 'Server error while creating student. Please try again.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 from alumni.models import AlumniProfile  # Corrected Import
 from programmes.models import Programme
 

@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import PreallowedAdmission, StudentProfile
+from .models import PreallowedAdmission, StudentProfile, VerificationToken
 
 @admin.register(PreallowedAdmission)
 class PreallowedAdmissionAdmin(admin.ModelAdmin):
@@ -9,6 +9,13 @@ class PreallowedAdmissionAdmin(admin.ModelAdmin):
 
 @admin.register(StudentProfile)
 class StudentProfileAdmin(admin.ModelAdmin):
-    # CHANGED: Updated 'field_of_interest' to 'fields_of_interest' to match models.py
-    list_display = ('admission_number', 'user', 'programme', 'fields_of_interest')
-    search_fields = ('admission_number', 'user__email', 'fields_of_interest')
+    list_display = ('admission_number', 'user', 'programme', 'status', 'is_verified', 'registered_at')
+    search_fields = ('admission_number', 'user__email')
+    list_filter = ('status', 'is_verified', 'verification_method')
+
+@admin.register(VerificationToken)
+class VerificationTokenAdmin(admin.ModelAdmin):
+    list_display = ('user', 'otp', 'created_at', 'is_used')
+    search_fields = ('user__email',)
+    list_filter = ('is_used',)
+    readonly_fields = ('otp', 'created_at')
