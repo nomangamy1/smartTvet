@@ -1,5 +1,5 @@
 from django.urls import path
-from accounts.serializers import EmailTokenObtainPairSerializer
+from accounts.serializers import SmartTVETTokenSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from django.contrib import admin
 from django.urls import path, include
@@ -7,7 +7,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 urlpatterns = [
-    path("api/auth/login/", TokenObtainPairView.as_view(serializer_class=EmailTokenObtainPairSerializer), name="token_obtain_pair"),
+    path("api/auth/login/", TokenObtainPairView.as_view(serializer_class=SmartTVETTokenSerializer), name="token_obtain_pair"),
     path("api/auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("api/students/", include("students.urls")),
     path('', lambda r: __import__('django.shortcuts').shortcuts.redirect('admin/', permanent=False)),

@@ -2,7 +2,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
-from .models import AdmissionRecord, User
+from .models import User
 
 class UserMeView(APIView):
     permission_classes = [IsAuthenticated]
@@ -25,7 +25,7 @@ class RegisterView(APIView):
         email = request.data.get('email')
         admission_number = request.data.get('admission_number')
         password = request.data.get('password')
-        record = AdmissionRecord.objects.filter(admission_number=admission_number, email=email, is_used=False).first()
+        record = PreallowedAdmission.objects.filter(admission_number=admission_number, email=email, is_used=False).first()
         if not record:
             return Response({'error': 'Invalid admission details.'}, status=status.HTTP_400_BAD_REQUEST)
         user = User.objects.create_user(email=email, password=password, role='STUDENT')
@@ -49,7 +49,7 @@ class HODOnboardingView(APIView):
     def post(self, request):
         if request.user.role != 'HOD':
             return Response({'error': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
-        AdmissionRecord.objects.create(
+        PreallowedAdmission.objects.create(
             admission_number=request.data.get('admission_number'),
             email=request.data.get('email'),
             department=request.data.get('department')

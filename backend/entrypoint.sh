@@ -7,82 +7,52 @@ echo "║        SmartTVET Backend Starting        ║"
 echo "╚══════════════════════════════════════════╝"
 echo ""
 
-# ── Wait for MySQL ─────────────────────────────────────────────
-echo "⏳ Waiting for MySQL..."
+# Wait for PostgreSQL
+echo "⏳ Waiting for PostgreSQL..."
 until python -c "
-import os, MySQLdb
+import os, psycopg2
 try:
-    MySQLdb.connect(
+    psycopg2.connect(
         host=os.environ.get('DB_HOST','db'),
-        user=os.environ.get('DB_USER','smarttvet_user'),
-        passwd=os.environ.get('DB_PASSWORD','smarttvet_pass'),
-        db=os.environ.get('DB_NAME','smarttvet'),
+        user=os.environ.get('DB_USER','smarttvet_admin'),
+        password=os.environ.get('DB_PASSWORD','securepassword123'),
+        dbname=os.environ.get('DB_NAME','smarttvet_db'),
     )
-    print('MySQL is ready.')
+    print('PostgreSQL is ready.')
 except Exception:
     raise SystemExit(1)
 "; do
-  echo "   MySQL not ready yet — retrying in 2s..."
+  echo "   PostgreSQL not ready — retrying in 2s..."
   sleep 2
 done
 
-# ── Migrations: only create if they don't exist ─────────────────
+# Run migrations
 echo ""
-echo "📋 Checking migrations..."
-
-# ── Make migrations — order matters ────────────────────────────
-echo ""
-echo "📋 Running makemigrations..."
-python manage.py makemigrations accounts    --no-input && echo "   ✅ accounts"
-python manage.py makemigrations programmes  --no-input && echo "   ✅ programmes"
-python manage.py makemigrations students    --no-input && echo "   ✅ students"
-python manage.py makemigrations ai_engine   --no-input && echo "   ✅ ai_engine"
-python manage.py makemigrations competency  --no-input && echo "   ✅ competency"
-python manage.py makemigrations attendance  --no-input && echo "   ✅ attendance"
-python manage.py makemigrations workshop    --no-input && echo "   ✅ workshop"
-python manage.py makemigrations finance     --no-input && echo "   ✅ finance"
-python manage.py makemigrations assessment  --no-input && echo "   ✅ assessment"
-python manage.py makemigrations employment  --no-input && echo "   ✅ employment"
-python manage.py makemigrations alumni      --no-input && echo "   ✅ alumni"
-python manage.py makemigrations attachment  --no-input && echo "   ✅ attachment"
-python manage.py makemigrations resources   --no-input && echo "   ✅ resources"
-python manage.py makemigrations knowledge   --no-input && echo "   ✅ knowledge"
-
-# ── Apply all migrations ───────────────────────────────────────
-echo ""
-echo "🗄️  Applying migrations..."
+echo "📋 Running migrations..."
+python manage.py makemigrations --no-input 2>/dev/null || true
 python manage.py migrate --no-input && echo "   ✅ All migrations applied"
 
-# ── Static files ───────────────────────────────────────────────
-echo ""
-echo "📦 Collecting static files..."
+# Collect static files
 python manage.py collectstatic --no-input --clear 2>/dev/null || true
 
-# ── Roles + seed data ──────────────────────────────────────────
-echo ""
-echo "👥 Creating roles..."
-python manage.py create_roles && echo "   ✅ Roles ready"
-
+# Seed data
 echo ""
 echo "🌱 Seeding data..."
-python manage.py seed_departments    && echo "    ✅ Departments"
-python manage.py seed_programmes     && echo "   ✅ Programmes"
-python manage.py seed_competency     && echo "   ✅ Competency units"
-python manage.py seed_workshop       && echo "   ✅ Workshops"
-python manage.py seed_fee_structure && echo "   ✅ Fee structures"
+python manage.py create_roles      2>/dev/null && echo "   ✅ Roles" || echo "   ⚠️  Roles"
+python manage.py seed_programmes   2>/dev/null && echo "   ✅ Programmes" || echo "   ⚠️  Programmes"
+python manage.py seed_departments  2>/dev/null && echo "   ✅ Departments" || echo "   ⚠️  Departments"
+python manage.py seed_competency   2>/dev/null && echo "   ✅ Competency" || echo "   ⚠️  Competency"
+python manage.py seed_workshop     2>/dev/null && echo "   ✅ Workshops" || echo "   ⚠️  Workshops"
+python manage.py seed_fee_structures 2>/dev/null && echo "   ✅ Fee structures" || echo "   ⚠️  Fee structures"
 
 echo ""
-echo "🏫 First-time RVTTI setup..."
-python manage.py setup_rvtti && echo "   ✅ Staff accounts ready"
+echo "🏫 First-time setup..."
+python manage.py setup_rvtti 2>/dev/null && echo "   ✅ Staff accounts ready" || echo "   ⚠️  Setup"
 
 echo ""
-echo "🎭 Seeding demo data..."
-python manage.py seed_demo 2>/dev/null && echo "   ✅ Demo data seeded" || echo "   ⚠️  seed_demo not found — skipping"
+echo "🎭 Demo data..."
+python manage.py seed_demo 2>/dev/null && echo "   ✅ Demo data" || echo "   ⚠️  No demo seeder"
 
-# ── Start server ───────────────────────────────────────────────
 echo ""
 echo "🚀 Starting Django server..."
-echo "   API:   http://localhost:8000"
-echo "   Admin: http://localhost:8000/admin/"
-echo ""
 exec python manage.py runserver 0.0.0.0:8000

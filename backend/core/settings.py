@@ -1,5 +1,4 @@
 import os
-import dj_database_url
 import os
 from pathlib import Path
 from datetime import timedelta
@@ -75,12 +74,12 @@ WSGI_APPLICATION = 'core.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'smarttvet_db',
-        'USER': 'smarttvet_admin',
-        'PASSWORD': 'securepassword123',
-        'HOST': os.environ.get('DB_HOST', 'host.docker.internal'),
-        'PORT': '5432',
+        'ENGINE':   os.environ.get('DB_ENGINE', 'django.db.backends.postgresql'),
+        'NAME':     os.environ.get('DB_NAME',     'smarttvet_db'),
+        'USER':     os.environ.get('DB_USER',     'smarttvet_admin'),
+        'PASSWORD': os.environ.get('DB_PASSWORD', 'securepassword123'),
+        'HOST':     os.environ.get('DB_HOST',     'db'),
+        'PORT':     os.environ.get('DB_PORT',     '5432'),
     }
 }
 
@@ -150,4 +149,4 @@ SIMPLE_JWT = {
     'USER_ID_FIELD': 'email',
 }
 AUTHENTICATION_BACKENDS = ['accounts.backends.EmailBackend']
-SIMPLE_JWT = {'TOKEN_OBTAIN_SERIALIZER': 'accounts.serializers.EmailTokenObtainPairSerializer'}
+SIMPLE_JWT = {'TOKEN_OBTAIN_SERIALIZER': 'accounts.serializers.SmartTVETTokenSerializer'}
