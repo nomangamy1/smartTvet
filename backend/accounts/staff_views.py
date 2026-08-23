@@ -26,26 +26,47 @@ def _serialize_user(u):
 
 
 class StaffListCreateView(APIView):
-    """GET/POST /api/auth/staff/"""
+    """
+    GET  /api/auth/staff/  — list staff
+    POST /api/auth/staff/  — create staff account
+
+    Principal can create any role and assign to any department.
+    HOD can create TRAINER accounts, automatically assigned to their own department.
+    """
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        if _role(request.user) not in PRINCIPAL_ROLES:
+        role = _role(request.user)
+        if role not in PRINCIPAL_ROLES and role != 'HOD':
             return Response({'error': 'Permission denied.'}, status=403)
-        staff = User.objects.exclude(
-            role__name__in=['STUDENT','ALUMNI']
-        ).select_related('role','department').order_by('role__name','first_name')
+
+        if role in PRINCIPAL_ROLES:
+            staff = User.objects.exclude(
+                role__name__in=['STUDENT', 'ALUMNI']
+            ).select_related('role', 'department').order_by('role__name', 'first_name')
+        else:
+            # HOD sees only trainers in their own department
+            staff = User.objects.filter(
+                role__name='TRAINER',
+                department=request.user.department,
+            ).select_related('role', 'department').order_by('first_name')
+
         return Response([_serialize_user(u) for u in staff])
 
     def post(self, request):
-        if _role(request.user) not in PRINCIPAL_ROLES:
+        role = _role(request.user)
+        if role not in PRINCIPAL_ROLES and role != 'HOD':
             return Response({'error': 'Permission denied.'}, status=403)
 
-        email = request.data.get('email','').lower().strip()
-        role_name = request.data.get('role','')
+        email = request.data.get('email', '').lower().strip()
+        role_name = request.data.get('role', '')
 
         if not all([request.data.get('first_name'), request.data.get('last_name'), email, role_name]):
             return Response({'error': 'first_name, last_name, email and role are required.'}, status=400)
+
+        # HODs may only create Trainer accounts
+        if role == 'HOD' and role_name != 'TRAINER':
+            return Response({'error': 'HOD can only create Trainer accounts.'}, status=403)
 
         if User.objects.filter(email=email).exists():
             return Response({'error': f'A user with email {email} already exists.'}, status=400)
@@ -58,29 +79,39 @@ class StaffListCreateView(APIView):
         user = User.objects.create_user(
             email      = email,
             password   = DEFAULT_PASSWORD,
-            first_name = request.data.get('first_name','').strip(),
-            last_name  = request.data.get('last_name','').strip(),
+            first_name = request.data.get('first_name', '').strip(),
+            last_name  = request.data.get('last_name', '').strip(),
             role       = role_obj,
         )
         user.must_change_password = True
         user.save(update_fields=['must_change_password'])
 
-        # Assign department if provided
-        dept_id = request.data.get('department_id')
-        if dept_id:
-            try:
-                dept = Department.objects.get(pk=dept_id)
-                user.department = dept
-                user.save(update_fields=['department'])
-                # If HOD — assign as department HOD
-                if role_name == 'HOD':
-                    if dept.hod and dept.hod != user:
-                        dept.hod.department = None
-                        dept.hod.save(update_fields=['department'])
-                    dept.hod = user
-                    dept.save(update_fields=['hod'])
-            except Department.DoesNotExist:
-                pass
+        # Determine department to assign
+        if role == 'HOD':
+            # HOD always assigns the trainer to their own department
+            dept = request.user.department
+            if not dept:
+                user.delete()
+                return Response({'error': 'You are not assigned to a department.'}, status=400)
+        else:
+            dept_id = request.data.get('department_id')
+            dept = None
+            if dept_id:
+                try:
+                    dept = Department.objects.get(pk=dept_id)
+                except Department.DoesNotExist:
+                    pass
+
+        if dept:
+            user.department = dept
+            user.save(update_fields=['department'])
+            # If creating an HOD, wire them as department HOD
+            if role_name == 'HOD':
+                if dept.hod and dept.hod != user:
+                    dept.hod.department = None
+                    dept.hod.save(update_fields=['department'])
+                dept.hod = user
+                dept.save(update_fields=['hod'])
 
         return Response({
             'message':          f'{user.get_full_name()} ({role_name}) account created successfully.',

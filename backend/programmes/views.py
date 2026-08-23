@@ -20,8 +20,16 @@ class IsPrincipalOrReadOnly(permissions.BasePermission):
 
 
 class DepartmentViewSet(viewsets.ModelViewSet):
-    queryset = Department.objects.filter(is_active=True)
     permission_classes = [IsPrincipalOrReadOnly]
+
+    def get_queryset(self):
+        user = self.request.user
+        role = getattr(user.role, 'name', None)
+        # Principal/Deputy see all departments (including inactive) so they can reactivate
+        if role in PRINCIPAL_ROLES:
+            return Department.objects.all()
+        # Everyone else sees only active departments
+        return Department.objects.filter(is_active=True)
 
     def get_serializer_class(self):
         from .serializers import DepartmentSerializer

@@ -1,13 +1,19 @@
 """
-Department management — Principal only.
-GET/POST  /api/departments/
-GET/PUT   /api/departments/<id>/
-POST      /api/departments/<id>/assign-hod/
-POST      /api/departments/<id>/assign-trainer/
-POST      /api/departments/<id>/remove-trainer/
-POST      /api/departments/<id>/add-programme/
-GET       /api/departments/<id>/members/
-GET       /api/departments/my/   — HOD/Trainer sees their own dept
+Department management.
+
+Access matrix:
+  PRINCIPAL / DEPUTY_PRINCIPAL — create/edit departments, assign HODs
+  HOD                          — assign/remove trainers within their own department
+  All authenticated users      — read departments
+
+GET/POST  /api/auth/departments/
+GET/PUT   /api/auth/departments/<id>/
+POST      /api/auth/departments/<id>/assign-hod/      (Principal only)
+POST      /api/auth/departments/<id>/assign-trainer/  (Principal OR owning HOD)
+POST      /api/auth/departments/<id>/remove-trainer/  (Principal OR owning HOD)
+POST      /api/auth/departments/<id>/add-programme/   (Principal only)
+GET       /api/auth/departments/my/                   (HOD/Trainer — own dept)
+GET       /api/auth/departments/unassigned/           (Principal OR HOD — role-filtered)
 """
 from rest_framework.views import APIView
 from rest_framework import permissions
@@ -137,13 +143,23 @@ class AssignHODView(APIView):
 
 
 class AssignTrainerView(APIView):
-    """POST /api/departments/<id>/assign-trainer/ — { trainer_id }"""
+    """
+    POST /api/auth/departments/<id>/assign-trainer/ — { trainer_id }
+
+    Allowed: Principal/Deputy OR the HOD who owns this department.
+    HODs can only assign trainers to their own department.
+    """
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, pk):
-        if _role(request.user) not in PRINCIPAL_ROLES:
-            return Response({'error': 'Permission denied.'}, status=403)
         dept = get_object_or_404(Department, pk=pk)
+        role = _role(request.user)
+
+        if role not in PRINCIPAL_ROLES:
+            # HOD can only manage their own department
+            if role != 'HOD' or request.user.department_id != dept.pk:
+                return Response({'error': 'Permission denied.'}, status=403)
+
         try:
             trainer = User.objects.get(pk=request.data.get('trainer_id'), role__name='TRAINER')
         except User.DoesNotExist:
@@ -154,19 +170,28 @@ class AssignTrainerView(APIView):
         return Response({'message': f'{trainer.get_full_name()} assigned to {dept.code}.'})
 
 class RemoveTrainerView(APIView):
-    """POST /api/departments/<id>/remove-trainer/ — { trainer_id }"""
+    """
+    POST /api/auth/departments/<id>/remove-trainer/ — { trainer_id }
+
+    Allowed: Principal/Deputy OR the HOD who owns this department.
+    """
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, pk):
-        if _role(request.user) not in PRINCIPAL_ROLES:
-            return Response({'error': 'Permission denied.'}, status=403)
+        dept = get_object_or_404(Department, pk=pk)
+        role = _role(request.user)
+
+        if role not in PRINCIPAL_ROLES:
+            if role != 'HOD' or request.user.department_id != dept.pk:
+                return Response({'error': 'Permission denied.'}, status=403)
+
         try:
-            trainer = User.objects.get(pk=request.data.get('trainer_id'))
+            trainer = User.objects.get(pk=request.data.get('trainer_id'), department=dept)
             trainer.department = None
             trainer.save(update_fields=['department'])
             return Response({'message': f'{trainer.get_full_name()} removed from department.'})
         except User.DoesNotExist:
-            return Response({'error': 'Trainer not found.'}, status=404)
+            return Response({'error': 'Trainer not found in this department.'}, status=404)
 
 class AddProgrammeView(APIView):
     """POST /api/departments/<id>/add-programme/ — { programme_id, remove: true/false }"""
@@ -201,16 +226,33 @@ class MyDepartmentView(APIView):
 
 
 class UnassignedUsersView(APIView):
-    """GET /api/departments/unassigned/ — users with no department yet"""
+    """
+    GET /api/auth/departments/unassigned/  — users with no department yet.
+
+    Principal sees HODs and Trainers (unassigned).
+    HOD sees only unassigned Trainers (to add to their own department).
+    """
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        if _role(request.user) not in PRINCIPAL_ROLES:
+        role = _role(request.user)
+        if role not in PRINCIPAL_ROLES and role != 'HOD':
             return Response({'error': 'Permission denied.'}, status=403)
+
         role_filter = request.query_params.get('role')
-        qs = User.objects.filter(department=None, is_active=True).exclude(role__name__in=['STUDENT','ALUMNI','PRINCIPAL','DEPUTY_PRINCIPAL','REGISTRAR','FINANCE_OFFICER'])
+
+        if role in PRINCIPAL_ROLES:
+            # Principal can see unassigned HODs and Trainers
+            qs = User.objects.filter(department=None, is_active=True).exclude(
+                role__name__in=['STUDENT', 'ALUMNI', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'REGISTRAR', 'FINANCE_OFFICER']
+            )
+        else:
+            # HOD can only see unassigned Trainers
+            qs = User.objects.filter(department=None, is_active=True, role__name='TRAINER')
+
         if role_filter:
             qs = qs.filter(role__name=role_filter)
+
         return Response([
             {'id': u.id, 'name': u.get_full_name(), 'email': u.email, 'role': u.role_name}
             for u in qs
