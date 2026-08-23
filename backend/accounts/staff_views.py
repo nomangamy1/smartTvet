@@ -3,6 +3,7 @@ from rest_framework.views import APIView
 from rest_framework import permissions
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
+from programmes.models import Programme
 from .models import User, Role, Department
 
 DEFAULT_PASSWORD = 'RVTTIsmartTvet@2024'
@@ -137,5 +138,5 @@ class SystemInfoView(APIView):
             'active_students':  User.objects.filter(role__name='STUDENT', is_active=True).count(),
             'staff_count':      User.objects.exclude(role__name__in=['STUDENT', 'ALUMNI']).count(),
             'department_count': Department.objects.filter(is_active=True).count(),
-            'programme_count':  __import__('programmes.models', fromlist=['Programme']).Programme.objects.count(),
+            'programme_count':  Programme.objects.count(),
         })

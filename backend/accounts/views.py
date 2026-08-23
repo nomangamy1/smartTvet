@@ -3,6 +3,8 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.tokens import RefreshToken
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from .models import User, AuditLog
 
 
@@ -52,8 +54,10 @@ class ChangePasswordView(APIView):
         if not user.check_password(old_password):
             return Response({'error': 'Current password is incorrect.'}, status=400)
 
-        if len(new_password) < 8:
-            return Response({'error': 'New password must be at least 8 characters.'}, status=400)
+        try:
+            validate_password(new_password, user)
+        except DjangoValidationError as exc:
+            return Response({'error': list(exc.messages)}, status=400)
 
         user.set_password(new_password)
         user.must_change_password = False

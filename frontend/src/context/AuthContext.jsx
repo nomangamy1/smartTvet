@@ -31,9 +31,8 @@ export const AuthProvider = ({ children }) => {
 
     const login = async (email, password) => {
         const res = await api.post('/auth/login/', { email, password });
-        const { access, refresh, ...userData } = res.data;
-        localStorage.setItem('access_token', access);
-        localStorage.setItem('refresh_token', refresh);
+        localStorage.setItem('access_token', res.data.access);
+        localStorage.setItem('refresh_token', res.data.refresh);
         // Load full user profile after login
         const profile = await api.get('/auth/me/');
         setUser(profile.data);
