@@ -1,0 +1,286 @@
+from datetime import datetime, timedelta
+from hashlib import sha256
+from io import BytesIO
+import json
+
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import serializers, status
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from django.db.models import Exists, OuterRef
+
+from accounts.models import Department, User
+from assessment.models import CDACCUnit
+from programmes.hod_views import hod_department
+from programmes.models import ClassGroup
+from .models import DepartmentTimetable, TimetableLesson
+from .teaching_access import trainer_assignments
+from .timetable_grid import extract_grid
+
+DAYS = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')
+HEADER = 'Day | Start | End | Class | Unit | Trainer | Venue'
+MAX_PDF_BYTES = 3 * 1024 * 1024
+
+
+class TimetableRowSerializer(serializers.Serializer):
+    day = serializers.ChoiceField(choices=DAYS)
+    start = serializers.TimeField(format='%H:%M', input_formats=['%H:%M'])
+    end = serializers.TimeField(format='%H:%M', input_formats=['%H:%M'])
+    class_code = serializers.CharField(max_length=20)
+    unit_code = serializers.CharField(max_length=30)
+    trainer_email = serializers.EmailField()
+    venue = serializers.CharField(max_length=150)
+
+    def validate(self, attrs):
+        if attrs['end'] <= attrs['start']:
+            raise ValidationError({'end': 'End time must be after start time.'})
+        department = self.context['department']
+        groups = list(ClassGroup.objects.filter(
+            intake__programme__department__staff_department=department,
+            code__iexact=attrs['class_code'], is_active=True,
+        )[:2])
+        if len(groups) != 1:
+            raise ValidationError({'class_code': 'Class code must uniquely match an active class in your department.'})
+        group = groups[0]
+        units = list(CDACCUnit.objects.filter(
+            programme=group.intake.programme, unit_code__iexact=attrs['unit_code'], is_active=True,
+        )[:2])
+        if len(units) != 1:
+            raise ValidationError({'unit_code': 'Unit code must uniquely match an active unit in the class programme.'})
+        unit = units[0]
+        trainers = list(User.objects.filter(
+            email__iexact=attrs['trainer_email'], department=department, is_active=True,
+            role__name__in=['TRAINER', 'HOD'],
+        )[:2])
+        if len(trainers) != 1 or (trainers[0].role_name == 'HOD' and department.hod_id != trainers[0].id):
+            raise ValidationError({'trainer_email': 'Email must uniquely match an active trainer or assigned HOD in your department.'})
+        trainer = trainers[0]
+        if trainer.role_name == 'TRAINER' and not trainer_assignments(trainer).filter(
+            schedule__class_group=group, unit=unit,
+        ).exists():
+            raise ValidationError({'trainer_email': 'Assign this trainer to the class and unit before publishing.'})
+        attrs.update(group=group, unit=unit, trainer=trainer)
+        return attrs
+
+
+class PublishTimetableSerializer(serializers.Serializer):
+    starts_on = serializers.DateField()
+    ends_on = serializers.DateField()
+    rows = TimetableRowSerializer(many=True, allow_empty=False, max_length=500)
+    confirmed_conflicts = serializers.ListField(child=serializers.CharField(), required=False, default=list)
+
+    def validate(self, attrs):
+        if attrs['ends_on'] < attrs['starts_on']:
+            raise ValidationError({'ends_on': 'The end date must be on or after the start date.'})
+        for index, row in enumerate(attrs['rows']):
+            for other in attrs['rows'][:index]:
+                if (row['group'].pk == other['group'].pk and row['day'] == other['day']
+                        and row['start'] < other['end'] and other['start'] < row['end']):
+                    same_lesson = (
+                        row['start'] == other['start'] and row['end'] == other['end']
+                        and row['unit'].pk == other['unit'].pk and row['venue'] == other['venue']
+                    )
+                    if not same_lesson:
+                        raise ValidationError({'rows': f'Rows for {row["group"].code} overlap on {row["day"]}.'})
+                    if row['trainer'].pk == other['trainer'].pk:
+                        raise ValidationError({'rows': f'Duplicate trainer for {row["group"].code} on {row["day"]}.'})
+        return attrs
+
+
+def timetable_conflicts(data):
+    conflicts = []
+    for index, row in enumerate(data['rows']):
+        for other_index, other in enumerate(data['rows'][:index]):
+            if (row['day'] != other['day'] or row['start'] >= other['end']
+                    or other['start'] >= row['end'] or row['group'].pk == other['group'].pk):
+                continue
+            kinds = []
+            if row['trainer'].pk == other['trainer'].pk:
+                kinds.append(('trainer', row['trainer'].get_full_name() or row['trainer'].email))
+            if ' '.join(row['venue'].split()).casefold() == ' '.join(other['venue'].split()).casefold():
+                kinds.append(('venue', row['venue']))
+            for kind, label in kinds:
+                fingerprint = [
+                    str(data['starts_on']), str(data['ends_on']), kind, other_index, index,
+                    *[[
+                        item['day'], str(item['start']), str(item['end']), item['group'].pk,
+                        item['unit'].pk, item['trainer'].pk, item['venue'],
+                    ] for item in (other, row)],
+                ]
+                conflicts.append({
+                    'id': sha256(json.dumps(fingerprint).encode()).hexdigest(),
+                    'kind': kind,
+                    'rows': [other_index + 1, index + 1],
+                    'detail': f'{kind.title()} {label}: rows {other_index + 1} and {index + 1} overlap on {row["day"]}.',
+                })
+    return conflicts
+
+
+class TimetableValidateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        department = hod_department(request.user)
+        serializer = PublishTimetableSerializer(data=request.data, context={'department': department})
+        serializer.is_valid(raise_exception=True)
+        return Response({'conflicts': timetable_conflicts(serializer.validated_data)})
+
+
+class TimetablePreviewView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        department = hod_department(request.user)
+        upload = request.FILES.get('file')
+        if not upload or upload.size > MAX_PDF_BYTES or not upload.name.lower().endswith('.pdf'):
+            raise ValidationError({'file': 'Upload a PDF no larger than 3 MB.'})
+        content = upload.read()
+        if not content.startswith(b'%PDF-'):
+            raise ValidationError({'file': 'The file is not a PDF.'})
+        try:
+            from pypdf import PdfReader
+            from pypdf.errors import PdfReadError
+        except ImportError:
+            return Response({'detail': 'PDF import is unavailable until the backend dependencies are installed.'}, status=503)
+        try:
+            pdf = PdfReader(BytesIO(content), strict=True)
+            if pdf.is_encrypted or len(pdf.pages) > 20:
+                raise ValidationError({'file': 'Encrypted PDFs and PDFs over 20 pages are not supported.'})
+            text = '\n'.join(page.extract_text() or '' for page in pdf.pages)
+        except (PdfReadError, ValueError, UnicodeDecodeError) as exc:
+            raise ValidationError({'file': 'Could not read this PDF. Use an unencrypted text-based PDF.'}) from exc
+        if len(text) > 100000:
+            raise ValidationError({'file': 'PDF text exceeds the import limit.'})
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        rows = []
+        if HEADER in lines:
+            for line in lines:
+                if line in (HEADER, 'SMARTTVET WEEKLY TIMETABLE'):
+                    continue
+                fields = [part.strip() for part in line.split('|')]
+                if len(fields) != 7:
+                    raise ValidationError({'file': f'Could not read a timetable row: {line[:120]}. No rows were imported.'})
+                row = dict(zip(('day', 'start', 'end', 'class_code', 'unit_code', 'trainer_email', 'venue'), fields))
+                rows.append({'values': row})
+        else:
+            try:
+                rows = extract_grid(pdf)
+            except (PdfReadError, ValueError, UnicodeDecodeError) as exc:
+                raise ValidationError({'file': 'Could not read the PDF grid.'}) from exc
+        for row in rows:
+            serializer = TimetableRowSerializer(data=row['values'], context={'department': department})
+            serializer.is_valid()
+            row['errors'] = serializer.errors
+        if not rows or len(rows) > 500:
+            raise ValidationError({'file': 'The PDF must contain between 1 and 500 timetable rows.'})
+        return Response({'rows': rows})
+
+
+class TimetablePublishView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request):
+        department = hod_department(request.user)
+        department = Department.objects.select_for_update().get(pk=department.pk)
+        if not department.is_active or department.hod_id != request.user.pk:
+            raise PermissionDenied('You must be the assigned HOD of an active department.')
+        serializer = PublishTimetableSerializer(data=request.data, context={'department': department})
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        conflicts = timetable_conflicts(data)
+        confirmed = set(data['confirmed_conflicts'])
+        if any(conflict['id'] not in confirmed for conflict in conflicts):
+            return Response({
+                'detail': 'Review and confirm every trainer and venue clash before publishing.',
+                'conflicts': conflicts,
+            }, status=status.HTTP_400_BAD_REQUEST)
+        overlaps = DepartmentTimetable.objects.filter(
+            department=department, published=True, starts_on__lte=data['ends_on'], ends_on__gte=data['starts_on'],
+        )
+        if overlaps.exclude(starts_on=data['starts_on'], ends_on=data['ends_on']).exists():
+            raise ValidationError('The dates overlap another published term. Use the same dates to replace it.')
+        overlaps.update(published=False)
+        timetable = DepartmentTimetable.objects.create(
+            department=department, starts_on=data['starts_on'], ends_on=data['ends_on'], published_by=request.user,
+        )
+        TimetableLesson.objects.bulk_create([
+            TimetableLesson(
+                timetable=timetable, class_group=row['group'], unit=row['unit'], trainer=row['trainer'],
+                weekday=DAYS.index(row['day']), starts_at=row['start'], ends_at=row['end'], venue=row['venue'],
+            ) for row in data['rows']
+        ])
+        return Response({'id': timetable.id, 'message': 'Timetable published.'}, status=status.HTTP_201_CREATED)
+
+
+class TimetableOptionsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        department = hod_department(request.user)
+        classes = ClassGroup.objects.filter(
+            intake__programme__department__staff_department=department, is_active=True,
+        ).select_related('intake__programme')
+        units = CDACCUnit.objects.filter(programme__department__staff_department=department, is_active=True)
+        trainers = User.objects.filter(department=department, is_active=True, role__name='TRAINER')
+        return Response({
+            'classes': [{'code': group.code, 'programme': group.intake.programme.name} for group in classes],
+            'units': [{'code': unit.unit_code, 'name': unit.unit_name, 'programme_id': unit.programme_id} for unit in units],
+            'trainers': [{'email': user.email, 'name': user.get_full_name()} for user in [*trainers, request.user]],
+        })
+
+
+class MyWeeklyTimetableView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        try:
+            selected = datetime.strptime(request.query_params.get('week', str(timezone.localdate())), '%Y-%m-%d').date()
+        except ValueError as exc:
+            raise ValidationError({'week': 'Use a valid YYYY-MM-DD date.'}) from exc
+        try:
+            monday = selected - timedelta(days=selected.weekday())
+            sunday = monday + timedelta(days=6)
+        except OverflowError as exc:
+            raise ValidationError({'week': 'The requested week is outside the supported date range.'}) from exc
+        lessons = TimetableLesson.objects.filter(
+            timetable__published=True, timetable__starts_on__lte=sunday, timetable__ends_on__gte=monday,
+        ).select_related('timetable', 'class_group', 'unit', 'trainer')
+        if user.role_name == 'STUDENT':
+            profile = getattr(user, 'student_profile', None)
+            if not profile or profile.status != 'ACTIVE' or not profile.class_group_id:
+                raise PermissionDenied('An active student assigned to a class is required.')
+            lessons = lessons.filter(class_group_id=profile.class_group_id)
+        elif user.role_name == 'TRAINER':
+            assignments = trainer_assignments(user).filter(
+                schedule__class_group_id=OuterRef('class_group_id'), unit_id=OuterRef('unit_id'),
+            )
+            lessons = lessons.filter(trainer=user, timetable__department=user.department).filter(Exists(assignments))
+        elif user.role_name == 'HOD':
+            lessons = lessons.filter(timetable__department=hod_department(user))
+        else:
+            raise PermissionDenied('Timetables are available to students, trainers and assigned HODs.')
+        result = []
+        grouped = {}
+        for lesson in lessons.order_by('weekday', 'starts_at', 'pk'):
+            date = monday + timedelta(days=lesson.weekday)
+            if lesson.timetable.starts_on <= date <= lesson.timetable.ends_on:
+                key = (lesson.timetable_id, lesson.class_group_id, lesson.unit_id, lesson.weekday,
+                       lesson.starts_at, lesson.ends_at, lesson.venue)
+                if key in grouped:
+                    grouped[key]['trainer'] += ', ' + lesson.trainer.get_full_name()
+                    continue
+                item = {
+                    'date': date.isoformat(), 'day': DAYS[lesson.weekday],
+                    'start': lesson.starts_at.strftime('%H:%M'), 'end': lesson.ends_at.strftime('%H:%M'),
+                    'class_code': lesson.class_group.code, 'unit_code': lesson.unit.unit_code,
+                    'unit_name': lesson.unit.unit_name, 'trainer': lesson.trainer.get_full_name(),
+                    'venue': lesson.venue,
+                }
+                grouped[key] = item
+                result.append(item)
+        return Response({'week_start': monday.isoformat(), 'week_end': sunday.isoformat(), 'lessons': result})

@@ -1,0 +1,28 @@
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from .views import DepartmentViewSet, ProgrammeViewSet, IntakeGroupViewSet
+from .hod_views import HODClassViewSet, HODIntakeViewSet, HODProgrammeViewSet, HODScheduleViewSet, HODUnitViewSet, HODTeachingAssignmentViewSet, MyTeachingAssignmentsView
+from employment.timetable import TimetableOptionsView, TimetablePreviewView, TimetablePublishView, TimetableValidateView, MyWeeklyTimetableView
+from .registrar_views import RegistrarIntakeScheduleView
+
+router = DefaultRouter()
+router.register(r'departments', DepartmentViewSet, basename='department')
+router.register(r'programmes', ProgrammeViewSet, basename='programme')
+router.register(r'intake-groups', IntakeGroupViewSet, basename='intake-group')
+router.register(r'hod/courses', HODProgrammeViewSet, basename='hod-course')
+router.register(r'hod/intakes', HODIntakeViewSet, basename='hod-intake')
+router.register(r'hod/classes', HODClassViewSet, basename='hod-class')
+router.register(r'hod/units', HODUnitViewSet, basename='hod-unit')
+router.register(r'hod/schedules', HODScheduleViewSet, basename='hod-schedule')
+router.register(r'hod/teaching-assignments', HODTeachingAssignmentViewSet, basename='hod-teaching-assignment')
+
+urlpatterns = [
+    path('registrar/intake-schedule/', RegistrarIntakeScheduleView.as_view(), name='registrar-intake-schedule'),
+    path('my-teaching-assignments/', MyTeachingAssignmentsView.as_view(), name='my-teaching-assignments'),
+    path('timetable/options/', TimetableOptionsView.as_view(), name='timetable-options'),
+    path('timetable/preview/', TimetablePreviewView.as_view(), name='timetable-preview'),
+    path('timetable/validate/', TimetableValidateView.as_view(), name='timetable-validate'),
+    path('timetable/publish/', TimetablePublishView.as_view(), name='timetable-publish'),
+    path('timetable/my-week/', MyWeeklyTimetableView.as_view(), name='my-weekly-timetable'),
+    path('', include(router.urls)),
+]

@@ -1,0 +1,87 @@
+services:
+  db:
+    image: postgres:15
+    container_name: smarttvet_db
+    restart: always
+    environment:
+      POSTGRES_DB:       smarttvet_db
+      POSTGRES_USER:     smarttvet_admin
+      POSTGRES_PASSWORD: securepassword123
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      # Map host port 5433 to internal container port 5432
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smarttvet_admin -d smarttvet_db"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  backend:
+    build: ./backend
+    container_name: smarttvet_backend
+    restart: always
+    # Force Django to listen on 0.0.0.0 inside the container
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./backend:/app
+      - static_files:/app/staticfiles
+      - media_files:/app/media
+    ports:
+      - "8000:8000"
+    environment: &backend_environment
+      DEBUG:                    "True"
+      SECRET_KEY:               "smarttvet-dev-secret-key-change-in-production"
+      DB_ENGINE:                django.db.backends.postgresql
+      DB_NAME:                  smarttvet_db
+      DB_USER:                  smarttvet_admin
+      DB_PASSWORD:              securepassword123
+      DB_HOST:                  db
+      DB_PORT:                  "5432"
+      JWT_ACCESS_TOKEN_LIFETIME: "60"
+      DJANGO_SETTINGS_MODULE:   core.settings
+      EMAIL_BACKEND:            "${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}"
+      EMAIL_HOST:               "${EMAIL_HOST:-}"
+      EMAIL_PORT:               "${EMAIL_PORT:-587}"
+      EMAIL_HOST_USER:          "${EMAIL_HOST_USER:-}"
+      EMAIL_HOST_PASSWORD:      "${EMAIL_HOST_PASSWORD:-}"
+      EMAIL_USE_TLS:            "${EMAIL_USE_TLS:-True}"
+      DEFAULT_FROM_EMAIL:       "${DEFAULT_FROM_EMAIL:-}"
+      FRONTEND_PUBLIC_URL:      "${FRONTEND_PUBLIC_URL:-}"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  ai-retention:
+    image: smarttvet-backend
+    build: ./backend
+    restart: always
+    command: python manage.py purge_ai_interactions --continuous
+    environment: *backend_environment
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: smarttvet_frontend
+    restart: always
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+    ports:
+      - "3000:3000"
+    environment:
+      REACT_APP_API_URL:   "http://localhost:8000"
+      CHOKIDAR_USEPOLLING: "true"
+      WDS_SOCKET_PORT:     "0"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  static_files:
+  media_files:

@@ -1,0 +1,84 @@
+name: smarttvet-sandbox
+
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: smarttvet_sandbox
+      POSTGRES_USER: sandbox
+      POSTGRES_PASSWORD: sandbox-only
+    volumes:
+      - sandbox_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sandbox -d smarttvet_sandbox"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.22.3
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  backend:
+    image: smarttvet-sandbox-backend
+    build: ./backend
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./backend:/app
+      - sandbox_media:/app/media
+      - sandbox_static:/app/staticfiles
+    ports:
+      - "127.0.0.1:8001:8000"
+    environment: &sandbox_backend_environment
+      DEBUG: "True"
+      SECRET_KEY: sandbox-only-not-for-production
+      DB_ENGINE: django.db.backends.postgresql
+      DB_NAME: smarttvet_sandbox
+      DB_USER: sandbox
+      DB_PASSWORD: sandbox-only
+      DB_HOST: db
+      DB_PORT: "5432"
+      DJANGO_SETTINGS_MODULE: core.settings
+      EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
+      EMAIL_HOST: mailpit
+      EMAIL_PORT: "1025"
+      EMAIL_USE_TLS: "False"
+      DEFAULT_FROM_EMAIL: sandbox@example.test
+      FRONTEND_PUBLIC_URL: http://localhost:3001
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  ai-retention:
+    image: smarttvet-sandbox-backend
+    command: python manage.py purge_ai_interactions --continuous
+    restart: always
+    environment: *sandbox_backend_environment
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    image: smarttvet-frontend
+    build: ./frontend
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      REACT_APP_API_URL: http://localhost:8001
+      CHOKIDAR_USEPOLLING: "true"
+      WDS_SOCKET_PORT: "3001"
+    depends_on:
+      - backend
+
+volumes:
+  sandbox_db:
+  sandbox_media:
+  sandbox_static:
