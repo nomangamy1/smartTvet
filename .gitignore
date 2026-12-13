@@ -46,3 +46,10 @@ python3
 req.code,
 __pycache__/
 *.pyc
+
+node_modules/
+__pycache__/
+*.pyc
+venv/
+.env
+db.sqlite3

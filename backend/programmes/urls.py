@@ -2,7 +2,20 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import DepartmentViewSet, ProgrammeViewSet, IntakeGroupViewSet
 from .hod_views import HODClassViewSet, HODIntakeViewSet, HODProgrammeViewSet, HODScheduleViewSet, HODUnitViewSet, HODTeachingAssignmentViewSet, MyTeachingAssignmentsView
-from employment.timetable import TimetableOptionsView, TimetablePreviewView, TimetablePublishView, TimetableValidateView, MyWeeklyTimetableView
+from employment.timetable import (
+    DepartmentTimetableSearchView,
+    MyLessonContextView,
+    TimetableOptionsView,
+    TimetablePreviewView,
+    TimetablePublishView,
+    TimetableValidateView,
+    MyWeeklyTimetableView,
+    TrainerAliasDetailView,
+    TrainerAliasView,
+    LearningPlanView,
+    SessionPlanView,
+    PublishSessionPlanView,
+)
 from .registrar_views import RegistrarIntakeScheduleView
 
 router = DefaultRouter()
@@ -24,5 +37,12 @@ urlpatterns = [
     path('timetable/validate/', TimetableValidateView.as_view(), name='timetable-validate'),
     path('timetable/publish/', TimetablePublishView.as_view(), name='timetable-publish'),
     path('timetable/my-week/', MyWeeklyTimetableView.as_view(), name='my-weekly-timetable'),
+    path('timetable/search/', DepartmentTimetableSearchView.as_view(), name='department-timetable-search'),
+    path('timetable/lesson-context/', MyLessonContextView.as_view(), name='trainer-lesson-context'),
+    path('timetable/trainer-aliases/', TrainerAliasView.as_view(), name='trainer-alias-list-import'),
+    path('timetable/trainer-aliases/<int:pk>/', TrainerAliasDetailView.as_view(), name='trainer-alias-detail'),
+    path('learning-plans/', LearningPlanView.as_view(), name='learning-plan-list-create'),
+    path('session-plans/', SessionPlanView.as_view(), name='session-plan-list-create'),
+    path('session-plans/<int:pk>/publish/', PublishSessionPlanView.as_view(), name='session-plan-publish'),
     path('', include(router.urls)),
 ]

@@ -13,6 +13,9 @@ from .models import LearningResource, ResourceComment, ResourceView
 def _role(user):
     return getattr(user.role, 'name', None)
 
+MAX_RESOURCE_BYTES = 10 * 1024 * 1024
+ALLOWED_RESOURCE_TYPES = {'PDF', 'WORD', 'IMAGE', 'LINK'}
+
 def _serialize_resource(r, user):
     return {
         'id':            r.id,
@@ -73,6 +76,11 @@ class ResourceListCreateView(APIView):
         title    = request.data.get('title','').strip()
         if not unit_id or not title:
             return Response({'error': 'unit_id and title are required.'}, status=400)
+        if res_type not in ALLOWED_RESOURCE_TYPES:
+            return Response({'error': 'Invalid resource type.'}, status=400)
+        external_url = request.data.get('external_url','').strip()
+        if res_type == 'LINK' and not external_url:
+            return Response({'error': 'A URL is required for link resources.'}, status=400)
         unit = get_object_or_404(staff_units(request.user), pk=unit_id)
         class_ids = request.data.getlist('class_ids') if hasattr(request.data, 'getlist') else request.data.get('class_ids')
         classes = validate_classes(request.user, unit, class_ids)
@@ -80,12 +88,14 @@ class ResourceListCreateView(APIView):
             unit=unit, title=title,
             description=request.data.get('description',''),
             resource_type=res_type,
-            external_url=request.data.get('external_url',''),
+            external_url=external_url,
             uploaded_by=request.user,
             is_published=request.data.get('is_published','true').lower() != 'false',
         )
         file_obj = request.FILES.get('file')
         if file_obj:
+            if file_obj.size > MAX_RESOURCE_BYTES:
+                return Response({'error': 'The resource file must be no larger than 10 MB.'}, status=400)
             resource.file      = file_obj
             resource.file_name = file_obj.name
             resource.file_size = file_obj.size

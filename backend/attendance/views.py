@@ -141,6 +141,15 @@ class CheckInWindowView(APIView):
         window.closed_at = None
         window.revision += 1
         window.save()
+        from accounts.models import notify
+        for student in enrolled_students(session):
+            notify(
+                recipient=student.user,
+                title='Class attendance check-in open',
+                body=f'{session.schedule.class_group.code} · {session.unit.unit_name} · closes at {window.expires_at.strftime("%H:%M")}',
+                notif_type='GENERAL',
+                link=f'/dashboard/student/attendance#checkin={code}',
+            )
         response = Response({'code': code, 'expires_at': window.expires_at, 'revision': window.revision})
         response['Cache-Control'] = 'no-store'
         return response

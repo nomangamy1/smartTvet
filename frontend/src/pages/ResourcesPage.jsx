@@ -135,7 +135,17 @@ function StaffResourcesView() {
   const [msg, setMsg]           = useState('');
 
   useEffect(() => {
-    api.get('/resources/teaching-options/').then(r => setUnits(r.data)).catch(() => setMsg('❌ Could not load teaching units.'));
+    api.get('/resources/teaching-options/')
+      .then(response => {
+        const nextUnits = Array.isArray(response.data) ? response.data : [];
+        setUnits(nextUnits);
+        if (nextUnits.length > 0) {
+          const firstId = String(nextUnits[0].id);
+          setActive(firstId);
+          loadResources(firstId);
+        }
+      })
+      .catch(() => setMsg('❌ Could not load teaching units.'));
   }, []);
 
   const loadResources = (unitId) => {

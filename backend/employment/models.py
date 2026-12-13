@@ -20,6 +20,34 @@ from django.db import models
 from django.utils import timezone
 
 
+class TrainerAlias(models.Model):
+    department = models.ForeignKey(
+        'accounts.Department',
+        on_delete=models.CASCADE,
+        related_name='timetable_trainer_aliases',
+    )
+    trainer = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.CASCADE,
+        related_name='timetable_aliases',
+    )
+    name = models.CharField(max_length=200)
+    shortform = models.CharField(max_length=50)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['department', 'shortform'],
+                name='unique_department_trainer_shortform',
+            ),
+        ]
+        ordering = ['shortform', 'name']
+
+    def __str__(self):
+        return f'{self.shortform} — {self.trainer.email}'
+
+
 class DepartmentTimetable(models.Model):
     department = models.ForeignKey('accounts.Department', on_delete=models.PROTECT, related_name='timetables')
     starts_on = models.DateField()
@@ -38,6 +66,76 @@ class TimetableLesson(models.Model):
     starts_at = models.TimeField()
     ends_at = models.TimeField()
     venue = models.CharField(max_length=150)
+
+
+class LearningPlan(models.Model):
+    schedule = models.ForeignKey(
+        'employment.ModuleSchedule',
+        on_delete=models.CASCADE,
+        related_name='learning_plans',
+    )
+    unit = models.ForeignKey(
+        'assessment.CDACCUnit',
+        on_delete=models.CASCADE,
+        related_name='learning_plans',
+    )
+    title = models.CharField(max_length=200)
+    file = models.FileField(upload_to='learning_plans/%Y/%m/', max_length=255)
+    file_name = models.CharField(max_length=255)
+    extracted_text = models.TextField(blank=True)
+    objectives = models.JSONField(default=list, blank=True)
+    uploaded_by = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.PROTECT,
+        related_name='uploaded_learning_plans',
+    )
+    reviewed = models.BooleanField(default=False)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+
+class SessionPlan(models.Model):
+    STATUS_CHOICES = [
+        ('DRAFT', 'Draft'),
+        ('PUBLISHED', 'Published'),
+        ('CANCELLED', 'Cancelled'),
+    ]
+    schedule = models.ForeignKey(
+        'employment.ModuleSchedule',
+        on_delete=models.CASCADE,
+        related_name='session_plans',
+    )
+    unit = models.ForeignKey(
+        'assessment.CDACCUnit',
+        on_delete=models.CASCADE,
+        related_name='session_plans',
+    )
+    lesson = models.ForeignKey(
+        TimetableLesson,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='session_plans',
+    )
+    learning_plan = models.ForeignKey(
+        LearningPlan,
+        on_delete=models.PROTECT,
+        related_name='session_plans',
+    )
+    planned_date = models.DateField()
+    starts_at = models.TimeField()
+    ends_at = models.TimeField()
+    title = models.CharField(max_length=200)
+    objectives = models.JSONField(default=list, blank=True)
+    content = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='DRAFT')
+    notify_sent = models.BooleanField(default=False)
+    notify_sent_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.PROTECT,
+        related_name='created_session_plans',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
 
 
 # ── Programme Module definition ───────────────────────────────

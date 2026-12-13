@@ -27,6 +27,7 @@ export default function TrainerDashboard() {
   const [tab, setTab] = useState('overview');
   const [assignments, setAssignments] = useState([]);
   const [assignmentError, setAssignmentError] = useState('');
+  const [lessonContext, setLessonContext] = useState({ previous: null, current: null, next: null });
   const isHod = user?.role === 'HOD';
   const workshopPath = isHod ? '/dashboard/hod/workshop' : '/dashboard/trainer/workshop';
 
@@ -35,6 +36,9 @@ export default function TrainerDashboard() {
       api.get('/programmes/my-teaching-assignments/')
         .then(response => setAssignments(response.data))
         .catch(() => setAssignmentError('Could not load your teaching assignments.'));
+      api.get('/programmes/timetable/lesson-context/')
+        .then(response => setLessonContext(response.data))
+        .catch(() => setLessonContext({ previous: null, current: null, next: null }));
     }
   }, [isHod]);
 
@@ -84,6 +88,31 @@ export default function TrainerDashboard() {
 
       {tab === 'overview' && (
         <>
+          {!isHod && (
+            <div style={{ ...S.card, marginBottom: 20 }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#3b82f6', marginBottom: 12 }}>LESSON HIGHLIGHT</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                {[
+                  ['Previous', lessonContext.previous, '#94a3b8'],
+                  ['Current', lessonContext.current, '#00d4aa'],
+                  ['Next', lessonContext.next, '#3b82f6'],
+                ].map(([label, lesson, color]) => (
+                  <div key={label} style={{ border: `1px solid ${lesson ? color + '55' : '#1e2d40'}`, borderRadius: 10, padding: 13, background: `${color}08` }}>
+                    <div style={{ color, fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{label} lesson</div>
+                    {lesson ? (
+                      <>
+                        <div style={{ color: '#fff', fontWeight: 800, fontSize: 13, marginTop: 7 }}>{lesson.start}–{lesson.end}</div>
+                        <div style={{ color: '#cbd5e1', fontSize: 12, marginTop: 4 }}>{lesson.class_code} · {lesson.unit_code}</div>
+                        <div style={{ color: '#94a3b8', fontSize: 11, marginTop: 3 }}>{lesson.venue}</div>
+                      </>
+                    ) : (
+                      <div style={{ color: '#94a3b8', fontSize: 12, marginTop: 7 }}>No {label.toLowerCase()} lesson</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {!isHod && <div style={{ ...S.card, marginBottom: 20 }}>
             <button type="button" onClick={() => navigate('/dashboard/trainer/analytics')} style={S.btn('#3b82f6')}>View my teaching analytics</button>
           </div>}

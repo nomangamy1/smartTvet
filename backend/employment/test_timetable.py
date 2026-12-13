@@ -9,10 +9,10 @@ from rest_framework.test import APIClient
 
 from accounts.models import Department, Role, User
 from assessment.models import CDACCUnit
-from employment.models import ModuleSchedule, ProgrammeModule, TeachingAssignment
+from employment.models import ModuleSchedule, ProgrammeModule, TeachingAssignment, TrainerAlias
 from programmes.models import ClassGroup, Department as AcademicDepartment, Programme, ProgrammeIntake
 from students.models import StudentProfile
-from .timetable import HEADER
+from .timetable import HEADER, match_trainer_alias
 
 
 def pdf_file(lines):
@@ -148,6 +148,31 @@ class TimetableTests(TestCase):
         self.client.force_authenticate(self.second['student'])
         self.assertEqual(self.client.get('/api/programmes/timetable/my-week/?week=2027-01-11').data['lessons'][0]['class_code'], 'B27')
 
+    def test_trainer_alias_csv_import_and_grid_preview_matching(self):
+        TrainerAlias.objects.create(
+            department=self.first['department'],
+            trainer=self.first['trainer'],
+            name='First Trainer',
+            shortform='FT',
+        )
+        csv_file = SimpleUploadedFile(
+            'trainer-map.csv',
+            b'name,shortform,email\nFirst Trainer,FT,' + self.first['trainer'].email.encode(),
+            content_type='text/csv',
+        )
+        response = self.client.post(
+            '/api/programmes/timetable/trainer-aliases/',
+            {'file': csv_file},
+            format='multipart',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(TrainerAlias.objects.count(), 1)
+
+        self.assertEqual(
+            match_trainer_alias('LAB FT TRAINER', self.first['department']),
+            self.first['trainer'].email,
+        )
+
     def test_grid_preview_keeps_source_and_requires_manual_matching(self):
         response = self.client.post('/api/programmes/timetable/preview/', {'file': grid_pdf()}, format='multipart')
         self.assertEqual(response.status_code, 200, response.data)
@@ -281,6 +306,29 @@ class TimetableTests(TestCase):
         self.assertEqual(self.publish([self.row()]).status_code, 400)
         self.client.force_authenticate(self.first['student'])
         self.assertEqual(self.client.get('/api/programmes/timetable/my-week/?week=9999-12-31').status_code, 400)
+
+    def test_hod_search_returns_trainer_unit_and_class_counts(self):
+        self.assertEqual(self.publish([self.row(), self.row(day='Tuesday')]).status_code, 201)
+        response = self.client.get('/api/programmes/timetable/search/', {
+            'q': self.first['trainer'].email,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['trainers'][0]['lesson_count'], 2)
+        self.assertEqual(response.data['trainers'][0]['unit_codes'], [self.first['unit'].unit_code])
+        self.assertEqual(response.data['trainers'][0]['class_codes'], [self.first['class'].code])
+        self.assertEqual(response.data['classes'][0]['lesson_count'], 2)
+
+    def test_trainer_lesson_context_reports_previous_current_and_next(self):
+        self.assertEqual(self.publish([
+            self.row(start='08:00', end='09:00'),
+            self.row(day='Tuesday', start='10:00', end='11:00'),
+        ]).status_code, 201)
+        self.client.force_authenticate(self.first['trainer'])
+        response = self.client.get('/api/programmes/timetable/lesson-context/')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('previous', response.data)
+        self.assertIn('current', response.data)
+        self.assertIn('next', response.data)
 
     def test_removed_assignment_blocks_trainer_and_future_publication(self):
         self.assertEqual(self.publish([self.row()]).status_code, 201)

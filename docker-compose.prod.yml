@@ -59,6 +59,24 @@ services:
       db:
         condition: service_healthy
 
+  session-plan-notifications:
+    build: ./backend
+    restart: unless-stopped
+    command: python manage.py send_session_plan_notifications --continuous --interval 60
+    env_file:
+      - .env.production
+    environment:
+      DB_ENGINE: django.db.backends.postgresql
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:?Set POSTGRES_DB in .env.production}
+      DB_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env.production}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
+      DJANGO_SETTINGS_MODULE: core.settings
+    depends_on:
+      db:
+        condition: service_healthy
+
   frontend:
     build:
       context: ./frontend

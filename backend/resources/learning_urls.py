@@ -11,7 +11,7 @@ from .portfolio_views import (
 from .unit_assessment_views import (
     AssessmentEvidenceLinkView, PracticalObservationView,
     UnitAssessmentMarkApprovalView, UnitAssessmentMarkView,
-    UnitAssessmentModerationView, UnitAssessmentsView,
+    UnitAssessmentModerationView, UnitAssessmentsView, POEClassSummaryView,
 )
 
 urlpatterns = [
@@ -25,6 +25,7 @@ urlpatterns = [
     path('workspaces/<int:schedule_id>/<int:unit_id>/portfolio/', PortfolioListCreateView.as_view(), name='portfolio-list'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/completion/', UnitCompletionView.as_view(), name='unit-completion'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/assessments/', UnitAssessmentsView.as_view(), name='unit-assessments'),
+    path('workspaces/<int:schedule_id>/<int:unit_id>/poe-summary/', POEClassSummaryView.as_view(), name='poe-class-summary'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/assessments/<int:assessment_id>/marks/', UnitAssessmentMarkView.as_view(), name='unit-assessment-mark'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/assessments/<int:assessment_id>/moderation/', UnitAssessmentModerationView.as_view(), name='unit-assessment-moderation'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/assessments/<int:assessment_id>/marks/<int:mark_id>/approval/', UnitAssessmentMarkApprovalView.as_view(), name='unit-assessment-mark-approval'),
