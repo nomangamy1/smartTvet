@@ -1,5 +1,28 @@
 # SmartTVET Production Deployment
 
+## Render presentation deployment
+
+For the public testing/presentation environment, use `render.yaml` to create:
+
+- PostgreSQL
+- The Django backend
+- The React/Nginx frontend
+
+In the Render dashboard:
+
+1. Sign in and connect the GitHub repository.
+2. Choose **New > Blueprint** and select `render.yaml`.
+3. Set the demo password after review.
+4. After the first deployment, open the public Render URL.
+5. Add `smarttvet.io` as a custom domain later when DNS is ready.
+
+The Blueprint enables `DEMO_MODE=True` and seeds presentation-only accounts through
+`python manage.py seed_presentation`. It does not seed real institutional departments,
+programmes, students or staff.
+
+GitHub Actions can trigger a Render deploy after `RENDER_DEPLOY_HOOK_URL` is added
+to the repository secrets.
+
 This deployment profile uses PostgreSQL, Django/Gunicorn, Nginx and Docker Compose.
 
 ## 1. Prepare secrets

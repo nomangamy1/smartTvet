@@ -1,0 +1,66 @@
+databases:
+  - name: smarttvet-db
+    plan: free
+    databaseName: smarttvet
+    user: smarttvet
+
+services:
+  - type: web
+    name: smarttvet-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health/
+    envVars:
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_HOSTS
+        value: smarttvet.io,www.smarttvet.io,.onrender.com
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://smarttvet.io,https://www.smarttvet.io
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://smarttvet.io,https://www.smarttvet.io
+      - key: SECURE_SSL_REDIRECT
+        value: "False"
+      - key: DJANGO_SETTINGS_MODULE
+        value: core.settings
+      - key: DB_ENGINE
+        value: django.db.backends.postgresql
+      - key: DB_HOST
+        fromDatabase:
+          name: smarttvet-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: smarttvet-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: smarttvet-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: smarttvet-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: smarttvet-db
+          property: password
+      - key: DEMO_MODE
+        value: "True"
+      - key: DEMO_PASSWORD
+        value: DemoAccess@2026!
+      - key: FRONTEND_PUBLIC_URL
+        value: https://smarttvet.io
+      - key: EMAIL_BACKEND
+        value: django.core.mail.backends.console.EmailBackend
+
+  - type: web
+    name: smarttvet-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend

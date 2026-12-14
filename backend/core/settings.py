@@ -142,6 +142,9 @@ cors_origins = [
     for origin in os.environ.get('CORS_ALLOWED_ORIGINS', '').split(',')
     if origin.strip()
 ]
+render_external_url = os.environ.get('RENDER_EXTERNAL_URL', '').strip()
+if render_external_url:
+    cors_origins.append(render_external_url.rstrip('/'))
 CORS_ALLOWED_ORIGINS = cors_origins
 CORS_ALLOW_ALL_ORIGINS = not bool(cors_origins)
 CORS_ALLOW_CREDENTIALS = True
@@ -151,6 +154,8 @@ CSRF_TRUSTED_ORIGINS = [
     for origin in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
     if origin.strip()
 ]
+if render_external_url:
+    CSRF_TRUSTED_ORIGINS.append(render_external_url.rstrip('/'))
 
 if not DEBUG:
     if os.environ.get('SECRET_KEY', '').startswith('smarttvet-dev') or not os.environ.get('SECRET_KEY'):
