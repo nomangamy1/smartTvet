@@ -66,7 +66,11 @@ export default function ApplicationReviewPage() {
     setDetailLoading(true);
     try {
       const response = await api.get(`/students/applications/${student.id}/`);
-      setSelected({ ...student, ...response.data });
+      const detail = { ...student, ...response.data };
+      setSelected(detail);
+      if ((detail.available_classes || []).length === 1) {
+        setClassId(String(detail.available_classes[0].id));
+      }
     } catch (error) {
       setActionMsg(error.response?.data?.detail || 'Could not load application details.');
     } finally {
@@ -75,7 +79,19 @@ export default function ApplicationReviewPage() {
   };
 
   const approve = async () => {
-    if (!selected || confirmAdmission !== selected.admission_number || !classId) return;
+    if (!selected) return;
+    if (!classId) {
+      setActionMsg('❌ Choose a matching class before approving.');
+      return;
+    }
+    if (!confirmAdmission) {
+      setActionMsg('❌ Confirm the student admission number before approving.');
+      return;
+    }
+    if (confirmAdmission !== selected.admission_number) {
+      setActionMsg('❌ Admission number confirmation does not match.');
+      return;
+    }
     setActioning(true);
     try {
       const response = await api.post(`/students/applications/${selected.id}/approve/`, {
@@ -210,7 +226,7 @@ export default function ApplicationReviewPage() {
                         id="confirm-admission"
                         value={confirmAdmission}
                         onChange={(event) => setConfirmAdmission(event.target.value)}
-                        placeholder={selected.admission_number}
+                        placeholder={`Type ${selected.admission_number} to confirm`}
                         style={S.input}
                       />
                     </div>
