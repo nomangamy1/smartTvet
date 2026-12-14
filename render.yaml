@@ -20,9 +20,9 @@ services:
       - key: ALLOWED_HOSTS
         value: smarttvet.io,www.smarttvet.io,.onrender.com
       - key: CORS_ALLOWED_ORIGINS
-        value: https://smarttvet.io,https://www.smarttvet.io
+        value: https://smarttvet.io,https://www.smarttvet.io,https://smarttvet-demo.onrender.com
       - key: CSRF_TRUSTED_ORIGINS
-        value: https://smarttvet.io,https://www.smarttvet.io
+        value: https://smarttvet.io,https://www.smarttvet.io,https://smarttvet-demo.onrender.com
       - key: SECURE_SSL_REDIRECT
         value: "False"
       - key: DJANGO_SETTINGS_MODULE
