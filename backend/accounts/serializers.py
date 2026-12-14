@@ -40,7 +40,7 @@ class SmartTVETTokenSerializer(TokenObtainPairSerializer):
         if user is None:
             raise serializers.ValidationError('No active account found with the given credentials.')
 
-        if user.role_name in ('PRINCIPAL', 'DEPUTY_PRINCIPAL', 'HOD', 'REGISTRAR'):
+        if getattr(settings, 'DEMO_MODE', False) is not True and user.role_name in ('PRINCIPAL', 'DEPUTY_PRINCIPAL', 'HOD', 'REGISTRAR'):
             from .models import PrivilegedLoginOTP
             PrivilegedLoginOTP.objects.filter(user=user, consumed_at=None).delete()
             code = f'{secrets.randbelow(1000000):06d}'

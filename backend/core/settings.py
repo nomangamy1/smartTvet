@@ -17,6 +17,7 @@ EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True') == 'True'
 EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', '')
 FRONTEND_PUBLIC_URL = os.environ.get('FRONTEND_PUBLIC_URL', '')
+DEMO_MODE = os.environ.get('DEMO_MODE', 'False') == 'True'
 PASSWORD_RESET_TIMEOUT = 86400
 
 DEBUG = os.environ.get('DEBUG', 'True') == 'True'

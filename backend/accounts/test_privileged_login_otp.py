@@ -52,6 +52,22 @@ class PrivilegedLoginOTPTests(TestCase):
         self.assertIn('refresh', verified.data)
         self.assertTrue(PrivilegedLoginOTP.objects.get().consumed_at is not None)
 
+    @override_settings(DEMO_MODE=True)
+    def test_demo_principal_password_login_remains_direct(self):
+        principal_role = Role.objects.create(name='PRINCIPAL')
+        principal = User.objects.create_user(
+            email='demo-principal@example.test',
+            password='Long-Valid-Password-123!',
+            role=principal_role,
+        )
+        response = self.client.post('/api/auth/login/', {
+            'email': principal.email,
+            'password': 'Long-Valid-Password-123!',
+        }, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertIn('access', response.data)
+        self.assertFalse(PrivilegedLoginOTP.objects.exists())
+
     def test_trainer_password_login_remains_direct(self):
         response = self.client.post('/api/auth/login/', {
             'email': self.trainer.email,
