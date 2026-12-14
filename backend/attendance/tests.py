@@ -70,6 +70,43 @@ class DepartmentAttendanceTests(TestCase):
         payload.update(schedule=self.other_schedule.id, unit=self.other_unit.id)
         self.assertEqual(self.client.post('/api/attendance/sessions/', payload, format='json').status_code, 400)
 
+    def test_student_can_report_lesson_issue_and_trainer_can_review_it(self):
+        session = self.create_session()
+        self.client.force_authenticate(self.student.user)
+        response = self.client.post('/api/attendance/lesson-issues/', {
+            'session': session.id,
+            'category': 'LESSON_NOT_HELD',
+            'description': 'The trainer did not attend and no lesson took place.',
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.client.force_authenticate(self.trainer)
+        issues = self.client.get('/api/attendance/lesson-issues/')
+        self.assertEqual(issues.status_code, 200)
+        self.assertEqual(len(issues.data), 1)
+        reviewed = self.client.post(
+            f"/api/attendance/lesson-issues/{response.data['id']}/review/",
+            {'status': 'INVESTIGATING', 'resolution': 'Checking the attendance record.'},
+            format='json',
+        )
+        self.assertEqual(reviewed.status_code, 200, reviewed.data)
+
+    def test_trainer_can_reschedule_and_notifies_enrolled_student(self):
+        session = self.create_session()
+        self.client.force_authenticate(self.trainer)
+        response = self.client.post(f'/api/attendance/sessions/{session.id}/status/', {
+            'action': 'RESCHEDULE',
+            'date': '2027-02-03',
+            'start_time': '10:00',
+            'end_time': '12:00',
+            'reason': 'Trainer had an approved department meeting.',
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        session.refresh_from_db()
+        self.assertEqual(session.delivery_status, 'MISSED')
+        replacement = Session.objects.get(rescheduled_from=session)
+        self.assertEqual(replacement.delivery_status, 'RESCHEDULED')
+        self.assertTrue(self.student.user.notifications.filter(title='Lesson rescheduled').exists())
+
     def test_assignment_revocation_removes_session_and_creation_access(self):
         session = self.create_session()
         self.client.force_authenticate(self.trainer)

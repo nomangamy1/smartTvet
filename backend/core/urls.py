@@ -28,7 +28,6 @@ urlpatterns = [
     path('media/evidence/<path:path>', protected_media),
     path('media/learning_submissions/<path:path>', protected_media),
     path('media/portfolio/<path:path>', protected_media),
-    path("api/auth/login/", TokenObtainPairView.as_view(serializer_class=SmartTVETTokenSerializer), name="token_obtain_pair"),
     path("api/auth/token/refresh/", TokenRefreshView.as_view(serializer_class=SmartTVETTokenRefreshSerializer), name="token_refresh"),
     path("api/students/", include("students.urls")),
     path('', lambda r: __import__('django.shortcuts').shortcuts.redirect('admin/', permanent=False)),

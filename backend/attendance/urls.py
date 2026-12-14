@@ -10,12 +10,20 @@ from .views import (
     RecalculateRiskView,
     MyDropoutRiskView,
     MyAttendanceSessionsView,
+    SessionStatusView,
+    TrainerAccountabilitySummaryView,
+    LessonIssueView,
+    LessonIssueReviewView,
 )
 
 urlpatterns = [
     # Sessions
     path('sessions/', SessionListCreateView.as_view(), name='session-list'),
     path('sessions/<int:pk>/', SessionDetailView.as_view(), name='session-detail'),
+    path('sessions/<int:session_id>/status/', SessionStatusView.as_view(), name='session-status'),
+    path('trainer-accountability/', TrainerAccountabilitySummaryView.as_view(), name='trainer-accountability'),
+    path('lesson-issues/', LessonIssueView.as_view(), name='lesson-issues'),
+    path('lesson-issues/<int:issue_id>/review/', LessonIssueReviewView.as_view(), name='lesson-issue-review'),
     path('sessions/<int:session_id>/roster/', SessionRosterView.as_view(), name='session-roster'),
     path('sessions/<int:session_id>/check-in-window/', CheckInWindowView.as_view(), name='check-in-window'),
     path('check-in/', StudentCheckInView.as_view(), name='student-check-in'),

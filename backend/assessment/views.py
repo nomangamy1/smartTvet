@@ -37,7 +37,7 @@ class CanManageResults(permissions.BasePermission):
 
 
 class CanViewResults(permissions.BasePermission):
-    ALLOWED = ['REGISTRAR', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'HOD']
+    ALLOWED = ['REGISTRAR', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'HOD', 'TRAINER']
     def has_permission(self, request, view):
         return request.user.is_authenticated and getattr(request.user.role, 'name', None) in self.ALLOWED
 
@@ -114,6 +114,9 @@ class CDACCUnitListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         qs = CDACCUnit.objects.select_related('programme')
+        if _role(self.request.user) == 'TRAINER':
+            from employment.teaching_access import trainer_assignments
+            qs = qs.filter(pk__in=trainer_assignments(self.request.user).values('unit_id'))
         prog = self.request.query_params.get('programme')
         if prog:
             qs = qs.filter(programme_id=prog)
@@ -142,7 +145,14 @@ class ExamSeriesListCreateView(generics.ListCreateAPIView):
     """GET/POST /api/assessment/series/"""
     serializer_class   = CDACCExamSeriesSerializer
     permission_classes = [CanViewResults]
-    queryset           = CDACCExamSeries.objects.all()
+
+    def get_queryset(self):
+        qs = CDACCExamSeries.objects.all()
+        if _role(self.request.user) == 'TRAINER':
+            from employment.teaching_access import trainer_assignments
+            unit_ids = trainer_assignments(self.request.user).values('unit_id')
+            qs = qs.filter(student_results__unit_id__in=unit_ids).distinct()
+        return qs
 
 
 class ExamSeriesDetailView(generics.RetrieveUpdateAPIView):
@@ -170,6 +180,9 @@ class ResultListView(generics.ListAPIView):
         if _role(self.request.user) == 'HOD':
             from programmes.hod_views import hod_department
             qs = qs.filter(student__programme__department__staff_department=hod_department(self.request.user))
+        elif _role(self.request.user) == 'TRAINER':
+            from employment.teaching_access import trainer_assignments
+            qs = qs.filter(unit_id__in=trainer_assignments(self.request.user).values('unit_id'))
         series = self.request.query_params.get('series')
         if series:
             qs = qs.filter(series_id=series)
@@ -564,6 +577,13 @@ class CompletionListView(generics.ListAPIView):
 
     def get_queryset(self):
         qs = ProgrammeCompletion.objects.select_related('student__user', 'programme', 'completed_in_series')
+        if _role(self.request.user) == 'HOD':
+            from programmes.hod_views import hod_department
+            qs = qs.filter(programme__department__staff_department=hod_department(self.request.user))
+        elif _role(self.request.user) == 'TRAINER':
+            from employment.teaching_access import trainer_assignments
+            programme_ids = trainer_assignments(self.request.user).values('unit__programme_id')
+            qs = qs.filter(programme_id__in=programme_ids)
         status_f = self.request.query_params.get('status')
         if status_f:
             qs = qs.filter(status=status_f.upper())
@@ -732,6 +752,12 @@ class CohortPassRateView(APIView):
 
         units   = CDACCUnit.objects.filter(programme_id=programme_id, is_active=True)
         results = StudentResult.objects.filter(unit__programme_id=programme_id)
+        if _role(request.user) == 'TRAINER':
+            from employment.teaching_access import trainer_assignments
+            assignments = trainer_assignments(request.user).filter(unit__programme_id=programme_id)
+            unit_ids = assignments.values('unit_id')
+            units = units.filter(pk__in=unit_ids)
+            results = results.filter(unit_id__in=unit_ids)
         if series_id:
             results = results.filter(series_id=series_id)
 
@@ -788,6 +814,13 @@ class CompletionSummaryView(APIView):
         programme = request.query_params.get('programme')
         if programme:
             qs = qs.filter(programme_id=programme)
+        if _role(request.user) == 'HOD':
+            from programmes.hod_views import hod_department
+            qs = qs.filter(programme__department__staff_department=hod_department(request.user))
+        elif _role(request.user) == 'TRAINER':
+            from employment.teaching_access import trainer_assignments
+            programme_ids = trainer_assignments(request.user).values('unit__programme_id')
+            qs = qs.filter(programme_id__in=programme_ids)
 
         total       = qs.count()
         complete    = qs.filter(status='COMPLETE').count()

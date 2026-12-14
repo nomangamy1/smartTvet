@@ -11,6 +11,11 @@ const VIEWS = { SESSIONS: 'sessions', REGISTER: 'register', RISK: 'risk', NEW_SE
 const RISK_COLOR  = { LOW: '#00d4aa', MEDIUM: '#f59e0b', HIGH: '#f87171', CRITICAL: '#ef4444' };
 const RISK_BG     = { LOW: 'rgba(0,212,170,0.08)', MEDIUM: 'rgba(245,158,11,0.08)', HIGH: 'rgba(248,113,113,0.08)', CRITICAL: 'rgba(239,68,68,0.12)' };
 const STATUS_COLOR = { PRESENT: '#00d4aa', LATE: '#f59e0b', ABSENT: '#f87171', EXCUSED: '#3b82f6' };
+const S = {
+  label: { fontSize:'0.62rem', color:'#94a3b8', textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:4, display:'block' },
+  inp: { background:'rgba(255,255,255,0.04)', border:'1px solid #1e2d40', borderRadius:8, padding:'10px 14px', color:'#fff', fontSize:'0.83rem', width:'100%', boxSizing:'border-box' },
+  btn: (c) => ({ padding:'9px 20px', borderRadius:8, border:`1px solid ${c}40`, background:`${c}18`, color:c, cursor:'pointer', fontSize:'0.78rem', fontWeight:600 }),
+};
 
 export default function AttendancePage({ departmentView = false }) {
   const { user } = useAuth();
@@ -30,6 +35,11 @@ function StudentAttendanceView() {
   const { user } = useAuth();
   const [myData, setMyData]     = useState(null);
   const [loading, setLoading]   = useState(true);
+  const [issueSession, setIssueSession] = useState('');
+  const [issueCategory, setIssueCategory] = useState('LESSON_NOT_HELD');
+  const [issueDescription, setIssueDescription] = useState('');
+  const [issueMessage, setIssueMessage] = useState('');
+  const [issueError, setIssueError] = useState('');
 
   useEffect(() => {
     Promise.allSettled([
@@ -59,6 +69,23 @@ function StudentAttendanceView() {
     { icon:'🎓', label:'Results',     path:'/dashboard/student/assessment' },
     { icon:'💰', label:'Finance',     path:'/dashboard/student/finance' },
   ];
+
+  const submitLessonIssue = async event => {
+    event.preventDefault();
+    setIssueError(''); setIssueMessage('');
+    try {
+      await api.post('/attendance/lesson-issues/', {
+        session: Number(issueSession),
+        category: issueCategory,
+        description: issueDescription,
+      });
+      setIssueSession('');
+      setIssueDescription('');
+      setIssueMessage('Your lesson issue was submitted for review.');
+    } catch (requestError) {
+      setIssueError(requestError.response?.data?.error || 'Could not submit the lesson issue.');
+    }
+  };
 
   const rateColor = !myData?.attendance_rate ? '#4a6080'
     : myData.attendance_rate >= 80 ? '#00d4aa'
@@ -165,6 +192,43 @@ function StudentAttendanceView() {
               </div>
             </div>
           )}
+
+          <form onSubmit={submitLessonIssue} style={{ ...card, marginTop:20 }}>
+            <div style={cardTitle}>Report a lesson issue</div>
+            <p style={{ fontSize:'0.72rem', color:'#94a3b8' }}>
+              Formal reports supplement automatic missed/rescheduled lesson records. They are reviewed by the assigned trainer and HOD.
+            </p>
+            {issueMessage && <div role="status" style={{ color:'#00d4aa', marginBottom:10 }}>{issueMessage}</div>}
+            {issueError && <div role="alert" style={{ color:'#f87171', marginBottom:10 }}>{issueError}</div>}
+            <label style={{ display:'block', marginBottom:12 }}>
+              <span style={{ ...S.label }}>Lesson</span>
+              <select required value={issueSession} onChange={event => setIssueSession(event.target.value)} style={S.inp}>
+                <option value="">Select a recent lesson</option>
+                {(myData?.recent_sessions || []).map(session => (
+                  <option key={session.session_id} value={session.session_id}>
+                    {session.date} · {session.unit_code} · {session.topic || 'Session'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label style={{ display:'block', marginBottom:12 }}>
+              <span style={{ ...S.label }}>Issue type</span>
+              <select value={issueCategory} onChange={event => setIssueCategory(event.target.value)} style={S.inp}>
+                <option value="LESSON_NOT_HELD">Lesson not held</option>
+                <option value="TRAINER_ABSENT">Trainer absent</option>
+                <option value="WRONG_VENUE">Wrong venue</option>
+                <option value="WRONG_TIME">Wrong time</option>
+                <option value="RESCHEDULE_NOT_RECEIVED">Reschedule notice not received</option>
+                <option value="OTHER">Other issue</option>
+              </select>
+            </label>
+            <label style={{ display:'block', marginBottom:12 }}>
+              <span style={{ ...S.label }}>Description</span>
+              <textarea required minLength={10} maxLength={2000} value={issueDescription}
+                onChange={event => setIssueDescription(event.target.value)} style={{ ...S.inp, minHeight:90 }} />
+            </label>
+            <button type="submit" style={S.btn('#3b82f6')}>Submit issue</button>
+          </form>
         </>
       )}
     </DashboardLayout>
@@ -290,6 +354,37 @@ function TrainerAttendanceView({ departmentView }) {
     } catch { setError('Could not close check-in. Please try again.'); }
   };
 
+  const updateLessonStatus = async (session, action) => {
+    setError('');
+    try {
+      if (action === 'RESCHEDULE') {
+        const date = window.prompt('Replacement date (YYYY-MM-DD)');
+        const startTime = window.prompt('Replacement start time (HH:MM)');
+        const endTime = window.prompt('Replacement end time (HH:MM)');
+        const reason = window.prompt('Reason for rescheduling (at least 10 characters)');
+        if (!date || !startTime || !endTime || !reason) return;
+        await api.post(`/attendance/sessions/${session.id}/status/`, {
+          action,
+          date,
+          start_time: startTime,
+          end_time: endTime,
+          reason,
+          venue: session.venue,
+          topic: session.topic,
+        });
+      } else {
+        const reason = action === 'MISSED'
+          ? window.prompt('Reason for missing this lesson (at least 10 characters)')
+          : '';
+        if (action === 'MISSED' && !reason) return;
+        await api.post(`/attendance/sessions/${session.id}/status/`, { action, reason });
+      }
+      await loadSessions();
+    } catch (requestError) {
+      setError(requestError.response?.data?.error || 'Could not update lesson status.');
+    }
+  };
+
   return (
     <DashboardLayout navItems={navItems} title={departmentView ? 'Department Attendance' : 'Smart Attendance'} subtitle={departmentView ? 'Recorded class registers for your department' : 'Class attendance registers'}>
       {error && <div role="alert" style={errBox}>{error}</div>}
@@ -316,7 +411,7 @@ function TrainerAttendanceView({ departmentView }) {
               <p>{['present', 'late', 'absent', 'excused'].map(status => `${status}: ${sessions.reduce((sum, session) => sum + session[status], 0)}`).join(' · ')}</p>
             </div>
           )}
-          {view === VIEWS.SESSIONS && !loadFailed && <SessionsView sessions={sessions} onOpen={session => { setCheckin(null); openRegister(session); }} departmentView={departmentView} />}
+          {view === VIEWS.SESSIONS && !loadFailed && <SessionsView sessions={sessions} onOpen={session => { setCheckin(null); openRegister(session); }} onStatus={updateLessonStatus} departmentView={departmentView} />}
           {view === VIEWS.REGISTER    && roster && (
             <RegisterView
               session={activeSession} roster={roster}
@@ -336,7 +431,7 @@ function TrainerAttendanceView({ departmentView }) {
 }
 
 // ── Sessions List ─────────────────────────────────────────────
-function SessionsView({ sessions, onOpen, departmentView }) {
+function SessionsView({ sessions, onOpen, onStatus, departmentView }) {
   if (sessions.length === 0) return (
     <div style={emptyState}>{departmentView ? 'No attendance has been recorded for your department yet.' : 'No sessions yet. Create one using "＋ New Session".'}</div>
   );
@@ -352,6 +447,7 @@ function SessionsView({ sessions, onOpen, departmentView }) {
               <span style={{ color: '#fff', fontWeight: 600, fontSize: '0.88rem' }}>{s.unit_code} — {s.topic || s.session_type_display}</span>
               <span style={{ padding: '1px 7px', borderRadius: 4, fontSize: '0.6rem', background: 'rgba(59,130,246,0.15)', color: '#3b82f6', fontWeight: 600 }}>{s.session_type_display}</span>
               {s.is_cancelled && <span style={{ padding: '1px 7px', borderRadius: 4, fontSize: '0.6rem', background: 'rgba(248,113,113,0.15)', color: '#f87171' }}>CANCELLED</span>}
+              {s.delivery_status && s.delivery_status !== 'SCHEDULED' && <span style={{ padding: '1px 7px', borderRadius: 4, fontSize: '0.6rem', background: 'rgba(245,158,11,0.15)', color: '#f59e0b' }}>{s.delivery_status}</span>}
             </div>
             <div style={{ fontSize: '0.72rem', color: '#4a6080' }}>
               {new Date(s.date).toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short' })} &nbsp;·&nbsp;
@@ -367,6 +463,16 @@ function SessionsView({ sessions, onOpen, departmentView }) {
             style={{ padding: '8px 18px', background: 'rgba(59,130,246,0.15)', border: '1px solid rgba(59,130,246,0.3)', borderRadius: 8, color: '#3b82f6', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
             {s.attendance_count > 0 ? '✏ Edit Register' : '✅ Mark Attendance'}
           </button>
+          {!departmentView && s.delivery_status === 'SCHEDULED' && <div style={{ display: 'flex', gap: 6 }}>
+            <button type="button" onClick={() => onStatus(s, 'MISSED')}
+              style={{ padding: '8px 10px', background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.25)', borderRadius: 8, color: '#f87171', cursor: 'pointer', fontSize: '0.72rem' }}>
+              Missed
+            </button>
+            <button type="button" onClick={() => onStatus(s, 'RESCHEDULE')}
+              style={{ padding: '8px 10px', background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 8, color: '#f59e0b', cursor: 'pointer', fontSize: '0.72rem' }}>
+              Reschedule
+            </button>
+          </div>}
         </div>
       ))}
     </div>

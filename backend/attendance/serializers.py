@@ -23,6 +23,7 @@ class SessionSerializer(serializers.ModelSerializer):
             'trainer_name', 'session_type', 'session_type_display',
             'date', 'start_time', 'end_time', 'duration_minutes',
             'venue', 'topic', 'notes', 'is_cancelled', 'attendance_count',
+            'delivery_status', 'rescheduled_from', 'replacement_reason', 'status_updated_at',
             'created_at',
         ]
         read_only_fields = fields

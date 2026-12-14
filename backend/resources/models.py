@@ -189,6 +189,15 @@ class UnitAssessment(models.Model):
     schedule = models.ForeignKey('employment.ModuleSchedule', on_delete=models.PROTECT, related_name='unit_assessments')
     unit = models.ForeignKey('assessment.CDACCUnit', on_delete=models.PROTECT, related_name='unit_assessments')
     title = models.CharField(max_length=200)
+    assessment_kind = models.CharField(
+        max_length=20,
+        choices=[
+            ('CAT1', 'CAT 1'), ('CAT2', 'CAT 2'),
+            ('INTERNAL1', 'Internal exam 1'), ('INTERNAL2', 'Internal exam 2'),
+            ('PRACTICAL', 'Practical assessment'), ('OTHER', 'Other assessment'),
+        ],
+        default='OTHER',
+    )
     assessment_date = models.DateField()
     max_score = models.DecimalField(max_digits=7, decimal_places=2)
     is_practical = models.BooleanField(default=False)

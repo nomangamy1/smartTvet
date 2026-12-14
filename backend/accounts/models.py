@@ -225,6 +225,25 @@ class Role(models.Model):
         ordering = ['name']
 
 
+class PrivilegedLoginOTP(models.Model):
+    user = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.CASCADE,
+        related_name='login_otps',
+    )
+    challenge = models.CharField(max_length=64, unique=True)
+    code_hash = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    request_ip = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'accounts_privileged_login_otp'
+        ordering = ['-created_at']
+
+
 class AuditLog(models.Model):
     """Simple audit trail for user actions."""
     user = models.ForeignKey(

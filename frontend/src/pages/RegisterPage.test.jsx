@@ -17,6 +17,7 @@ beforeEach(() => {
   root = createRoot(container);
   api.get.mockResolvedValue({ data: { programmes: [{
     id: 1, name: 'Agriculture', code: 'AGR', department: 'Agriculture',
+    interests: ['Renewable Energy', 'Soil Science', 'Agricultural Machinery'],
     intakes: [{ month: 'JAN', year: 2027 }],
   }] } });
 });
@@ -65,7 +66,7 @@ test('back buttons preserve personal details, programme and interests', async ()
   await renderPage();
   enterPersonalDetails();
   enterProgramme();
-  act(() => Simulate.click([...container.querySelectorAll('div')].find(item => item.textContent === 'Renewable Energy')));
+  act(() => Simulate.click([...container.querySelectorAll('button')].find(item => item.textContent === 'Renewable Energy')));
   clickButton('Back to programme');
   expect(container.querySelector('[name="programme_id"]').value).toBe('1');
   expect(container.querySelector('[name="intake"]').value).toBe('JAN-2027');
@@ -99,8 +100,9 @@ test('navigation is unavailable while registration is being submitted', async ()
   await renderPage();
   enterPersonalDetails();
   enterProgramme();
+  act(() => Simulate.click([...container.querySelectorAll('button')].find(item => item.textContent === 'Renewable Energy')));
   clickButton('Finalize Registration');
-  expect([...container.querySelectorAll('button')].find(button => button.textContent.includes('Back to programme')).disabled).toBe(true);
+  expect([...container.querySelectorAll('button')].find(button => button.textContent.includes('Back to')).disabled).toBe(true);
   expect(container.querySelector('a[href="/login"]')).toBeNull();
   await act(async () => finish({ data: {} }));
   expect(container.textContent).toContain('Registration Complete');

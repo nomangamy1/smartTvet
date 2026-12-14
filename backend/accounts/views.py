@@ -6,6 +6,16 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from .models import User, AuditLog
+import hashlib
+import hmac
+
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.permissions import AllowAny
+from rest_framework.throttling import AnonRateThrottle
+from rest_framework_simplejwt.tokens import RefreshToken
+from .serializers import SmartTVETTokenSerializer
+from rest_framework_simplejwt.views import TokenObtainPairView
 
 
 class UserMeView(APIView):
@@ -17,7 +27,9 @@ class UserMeView(APIView):
         return Response({
             'id':                  user.id,
             'email':               user.email,
+            'first_name':          user.first_name or user.get_full_name().split()[0],
             'full_name':           user.get_full_name(),
+            'display_name':        user.first_name or user.get_full_name().split()[0],
             'role':                user.role_name,
             'department_id':       user.department_id,
             'department_name':     user.department.name if user.department else None,
@@ -25,6 +37,66 @@ class UserMeView(APIView):
             'must_change_password': user.must_change_password,
             'is_active':           user.is_active,
             'student_status':      student_profile.status if student_profile else None,
+        })
+
+
+class PrivilegedLoginThrottle(AnonRateThrottle):
+    rate = '10/minute'
+    scope = 'privileged_login'
+
+
+class PrivilegedLoginView(TokenObtainPairView):
+    serializer_class = SmartTVETTokenSerializer
+    throttle_classes = [PrivilegedLoginThrottle]
+
+
+class PrivilegedOTPThrottle(AnonRateThrottle):
+    rate = '5/minute'
+
+
+class VerifyPrivilegedLoginOTPView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PrivilegedOTPThrottle]
+
+    @transaction.atomic
+    def post(self, request):
+        challenge = str(request.data.get('challenge', '')).strip()
+        otp = str(request.data.get('otp', '')).strip()
+        if not challenge or not otp.isdigit() or len(otp) != 6:
+            return Response({'error': 'Enter the 6-digit verification code.'}, status=400)
+
+        from .models import PrivilegedLoginOTP
+        record = PrivilegedLoginOTP.objects.select_for_update().select_related('user__role').filter(
+            challenge=challenge,
+            consumed_at=None,
+        ).first()
+        if not record:
+            return Response({'error': 'This verification request is invalid or has expired.'}, status=400)
+        if record.expires_at <= timezone.now():
+            record.delete()
+            return Response({'error': 'This verification request has expired.'}, status=400)
+        if record.attempts >= 5:
+            record.delete()
+            return Response({'error': 'Too many incorrect attempts. Sign in again.'}, status=429)
+
+        supplied_hash = hashlib.sha256(otp.encode()).hexdigest()
+        if not hmac.compare_digest(supplied_hash, record.code_hash):
+            record.attempts += 1
+            record.save(update_fields=['attempts'])
+            return Response({'error': 'Invalid verification code.'}, status=400)
+
+        user = record.user
+        if not user.is_active or user.role_name not in ('PRINCIPAL', 'DEPUTY_PRINCIPAL', 'HOD', 'REGISTRAR'):
+            record.delete()
+            return Response({'error': 'This account is not eligible for privileged login.'}, status=403)
+
+        record.consumed_at = timezone.now()
+        record.save(update_fields=['consumed_at'])
+        refresh = SmartTVETTokenSerializer.get_token(user)
+        return Response({
+            'access': str(refresh.access_token),
+            'refresh': str(refresh),
         })
 
 

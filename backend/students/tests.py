@@ -1,6 +1,8 @@
 from datetime import timedelta
+import re
 
-from django.test import TestCase
+from django.core import mail
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -11,6 +13,10 @@ from programmes.models import ClassGroup, Department, Programme, ProgrammeIntake
 from students.models import StudentProfile
 
 
+@override_settings(
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    DEFAULT_FROM_EMAIL='noreply@example.test',
+)
 class StudentApplicationWorkflowTests(TestCase):
     def setUp(self):
         self.department = Department.objects.create(name='Engineering', code='ENG')
@@ -115,7 +121,13 @@ class StudentApplicationWorkflowTests(TestCase):
             'email': registrar.email, 'password': 'Long-Valid-Password-9!',
         }, format='json')
         self.assertEqual(login.status_code, 200, login.data)
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
+        code = re.search(r'(\d{6})', mail.outbox[-1].body).group(1)
+        verified = self.client.post('/api/auth/login/verify-otp/', {
+            'challenge': login.data['challenge'],
+            'otp': code,
+        }, format='json')
+        self.assertEqual(verified.status_code, 200, verified.data)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {verified.data['access']}")
         detail_url = f'/api/students/applications/{profile.id}/'
         self.assertEqual(self.client.get(detail_url).data['available_classes'], [])
         class_group = ClassGroup.objects.create(intake=self.intake, code='EIM27J')

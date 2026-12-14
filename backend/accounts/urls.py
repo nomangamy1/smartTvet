@@ -21,11 +21,13 @@ from .notification_views import (
     NotificationMarkAllReadView,
     NotificationReadView,
 )
+from .views import PrivilegedLoginView, VerifyPrivilegedLoginOTPView
 
 urlpatterns = [
     # Auth
-    path('login/',          TokenObtainPairView.as_view(serializer_class=SmartTVETTokenSerializer), name='token_obtain_pair'),
+    path('login/',          PrivilegedLoginView.as_view(), name='token_obtain_pair'),
     path('token/refresh/',  TokenRefreshView.as_view(serializer_class=SmartTVETTokenRefreshSerializer), name='token_refresh'),
+    path('login/verify-otp/', VerifyPrivilegedLoginOTPView.as_view(), name='verify_privileged_login_otp'),
     path('logout/',         views.LogoutView.as_view(), name='logout'),
     path('me/',             views.UserMeView.as_view(), name='user-me'),
     path('change-password/', views.ChangePasswordView.as_view(), name='change-password'),

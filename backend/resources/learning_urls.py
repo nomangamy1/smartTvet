@@ -11,6 +11,7 @@ from .portfolio_views import (
 )
 from .unit_assessment_views import (
     AssessmentEvidenceLinkView, PracticalObservationView,
+    UnitAssessmentBulkMarkView,
     UnitAssessmentMarkApprovalView, UnitAssessmentMarkView,
     UnitAssessmentModerationView, UnitAssessmentsView,
 )
@@ -30,6 +31,7 @@ urlpatterns = [
     path('workspaces/<int:schedule_id>/<int:unit_id>/portfolio-summary/', PortfolioClassSummaryView.as_view(), name='portfolio-class-summary'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/assessments/', UnitAssessmentsView.as_view(), name='unit-assessments'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/assessments/<int:assessment_id>/marks/', UnitAssessmentMarkView.as_view(), name='unit-assessment-mark'),
+    path('workspaces/<int:schedule_id>/<int:unit_id>/assessments/<int:assessment_id>/marks/bulk/', UnitAssessmentBulkMarkView.as_view(), name='unit-assessment-mark-bulk'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/assessments/<int:assessment_id>/moderation/', UnitAssessmentModerationView.as_view(), name='unit-assessment-moderation'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/assessments/<int:assessment_id>/marks/<int:mark_id>/approval/', UnitAssessmentMarkApprovalView.as_view(), name='unit-assessment-mark-approval'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/assessments/<int:assessment_id>/practical/<int:student_id>/', PracticalObservationView.as_view(), name='practical-observation'),

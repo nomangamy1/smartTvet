@@ -35,6 +35,33 @@ class Session(models.Model):
     topic = models.CharField(max_length=200, blank=True)
     notes = models.TextField(blank=True)
     is_cancelled = models.BooleanField(default=False)
+    delivery_status = models.CharField(
+        max_length=20,
+        choices=[
+            ('SCHEDULED', 'Scheduled'),
+            ('DELIVERED', 'Delivered'),
+            ('MISSED', 'Missed'),
+            ('RESCHEDULED', 'Rescheduled'),
+            ('CANCELLED', 'Cancelled'),
+        ],
+        default='SCHEDULED',
+    )
+    rescheduled_from = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='replacement_sessions',
+    )
+    replacement_reason = models.TextField(blank=True)
+    status_updated_by = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='lesson_status_updates',
+    )
+    status_updated_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -43,8 +70,15 @@ class Session(models.Model):
     @property
     def duration_minutes(self):
         from datetime import datetime, date
-        start = datetime.combine(date.today(), self.start_time)
-        end = datetime.combine(date.today(), self.end_time)
+        from datetime import time
+        start_value = self.start_time
+        end_value = self.end_time
+        if isinstance(start_value, str):
+            start_value = time.fromisoformat(start_value[:8])
+        if isinstance(end_value, str):
+            end_value = time.fromisoformat(end_value[:8])
+        start = datetime.combine(date.today(), start_value)
+        end = datetime.combine(date.today(), end_value)
         return int((end - start).seconds / 60)
 
     class Meta:
@@ -87,6 +121,52 @@ class AttendanceRecord(models.Model):
         db_table = 'attendance_records'
         unique_together = ('session', 'student')
         ordering = ['-session__date']
+
+
+class LessonIssue(models.Model):
+    CATEGORIES = [
+        ('TRAINER_ABSENT', 'Trainer absent'),
+        ('LESSON_NOT_HELD', 'Lesson not held'),
+        ('WRONG_VENUE', 'Wrong venue'),
+        ('WRONG_TIME', 'Wrong time'),
+        ('RESCHEDULE_NOT_RECEIVED', 'Reschedule notice not received'),
+        ('OTHER', 'Other issue'),
+    ]
+    STATUSES = [
+        ('OPEN', 'Open'),
+        ('INVESTIGATING', 'Investigating'),
+        ('RESOLVED', 'Resolved'),
+        ('DISMISSED', 'Dismissed'),
+    ]
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='student_issues')
+    student = models.ForeignKey(
+        'students.StudentProfile',
+        on_delete=models.CASCADE,
+        related_name='lesson_issues',
+    )
+    category = models.CharField(max_length=30, choices=CATEGORIES)
+    description = models.TextField(max_length=2000)
+    status = models.CharField(max_length=20, choices=STATUSES, default='OPEN')
+    reviewed_by = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='lesson_issue_reviews',
+    )
+    resolution = models.TextField(blank=True, max_length=2000)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'attendance_lesson_issues'
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['session', 'student', 'category'],
+                name='unique_student_session_lesson_issue',
+            ),
+        ]
 
 
 class CheckInWindow(models.Model):

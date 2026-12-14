@@ -2,7 +2,7 @@ from rest_framework import generics, status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
-from django.db.models import Avg, Count, Q
+from django.db.models import Avg, Count, Q, F
 from django.db import transaction
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -13,7 +13,7 @@ import secrets
 from rest_framework import serializers, throttling
 
 from .access import enrolled_students, intervention_students, teaching_department, visible_sessions
-from .models import Session, AttendanceRecord, CheckInWindow, StudentCheckIn, DropoutRiskProfile, InterventionLog
+from .models import Session, AttendanceRecord, CheckInWindow, StudentCheckIn, DropoutRiskProfile, InterventionLog, LessonIssue
 from .serializers import (
     SessionSerializer, SessionCreateSerializer,
     AttendanceRecordSerializer, BulkAttendanceSerializer,
@@ -71,6 +71,337 @@ class SessionDetailView(generics.RetrieveAPIView):
     permission_classes = [IsTrainerOrAbove]
     def get_queryset(self):
         return visible_sessions(self.request.user)
+
+
+class TrainerAccountabilitySummaryView(APIView):
+    permission_classes = [IsTrainerOrAbove]
+
+    def get(self, request):
+        role = request.user.role_name
+        sessions = Session.objects.filter(
+            date__gte=timezone.localdate() - timedelta(days=30),
+        ).select_related(
+            'trainer',
+            'unit',
+            'schedule__class_group__intake__programme__department',
+            'schedule__class_group',
+        )
+
+        if role == 'TRAINER':
+            sessions = sessions.filter(trainer=request.user)
+        elif role == 'HOD':
+            if not request.user.department_id:
+                return Response({'trainers': [], 'department': None})
+            sessions = sessions.filter(
+                schedule__class_group__intake__programme__department__staff_department_id=request.user.department_id,
+            )
+        elif role not in ('PRINCIPAL', 'DEPUTY_PRINCIPAL'):
+            return Response({'error': 'This report is restricted to trainers, HODs and management.'}, status=403)
+
+        grouped = {}
+        for session in sessions:
+            if not session.trainer_id:
+                continue
+            trainer = session.trainer
+            item = grouped.setdefault(trainer.id, {
+                'trainer_id': trainer.id,
+                'trainer_name': trainer.get_full_name(),
+                'department': (
+                    session.schedule.class_group.intake.programme.department.name
+                    if session.schedule else 'No department'
+                ),
+                'scheduled': 0,
+                'delivered': 0,
+                'missed': 0,
+                'rescheduled': 0,
+                'cancelled': 0,
+                'student_issues': 0,
+            })
+            item['scheduled'] += 1
+            status_key = session.delivery_status.lower()
+            if status_key in ('delivered', 'missed', 'rescheduled', 'cancelled'):
+                item[status_key] += 1
+            item['student_issues'] += LessonIssue.objects.filter(session=session).count()
+
+        trainers = list(grouped.values())
+        for item in trainers:
+            lessons = item['delivered'] + item['missed'] + item['rescheduled'] + item['cancelled']
+            item['attendance_rate'] = round((item['delivered'] * 100.0 / lessons), 1) if lessons else 0.0
+            item['reliability'] = (
+                'GOOD' if item['attendance_rate'] >= 90
+                else 'WATCH' if item['attendance_rate'] >= 75
+                else 'CONCERN'
+            )
+        trainers.sort(key=lambda item: (item['attendance_rate'], item['trainer_name']))
+        return Response({'period_days': 30, 'trainers': trainers})
+
+
+class LessonIssueView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        role = request.user.role_name
+        if role == 'STUDENT':
+            from students.models import StudentProfile
+            student = StudentProfile.objects.filter(user=request.user).first()
+            if not student:
+                return Response([], status=200)
+            issues = LessonIssue.objects.filter(student=student)
+        elif role == 'HOD':
+            if not request.user.department_id:
+                return Response([], status=200)
+            issues = LessonIssue.objects.filter(
+                session__schedule__class_group__intake__programme__department__staff_department_id=request.user.department_id,
+            )
+        elif role == 'PRINCIPAL' or role == 'DEPUTY_PRINCIPAL':
+            issues = LessonIssue.objects.all()
+        elif role == 'TRAINER':
+            issues = LessonIssue.objects.filter(session__trainer=request.user)
+        else:
+            return Response({'error': 'This report is not available to your role.'}, status=403)
+        issues = issues.select_related(
+            'session__unit',
+            'session__schedule__class_group',
+            'session__trainer',
+            'student__user',
+            'reviewed_by',
+        ).order_by('-created_at')
+        return Response([{
+            'id': issue.pk,
+            'session_id': issue.session_id,
+            'unit_code': issue.session.unit.unit_code,
+            'unit_name': issue.session.unit.unit_name,
+            'class_code': issue.session.schedule.class_group.code if issue.session.schedule else None,
+            'trainer_name': issue.session.trainer.get_full_name() if issue.session.trainer else None,
+            'student_name': issue.student.user.get_full_name(),
+            'admission_number': issue.student.admission_number,
+            'category': issue.category,
+            'category_display': issue.get_category_display(),
+            'description': issue.description,
+            'status': issue.status,
+            'resolution': issue.resolution,
+            'created_at': issue.created_at,
+        } for issue in issues[:500]])
+
+    @transaction.atomic
+    def post(self, request):
+        if request.user.role_name != 'STUDENT':
+            return Response({'error': 'Only students can submit lesson issues.'}, status=403)
+        from students.models import StudentProfile
+        student = StudentProfile.objects.filter(user=request.user, status='ACTIVE').first()
+        if not student:
+            return Response({'error': 'Only active students can submit lesson issues.'}, status=403)
+        session_id = request.data.get('session')
+        category = str(request.data.get('category', '')).upper()
+        description = str(request.data.get('description', '')).strip()
+        valid_categories = {key for key, _ in LessonIssue.CATEGORIES}
+        if category not in valid_categories:
+            return Response({'error': 'Choose a valid issue category.'}, status=400)
+        if len(description) < 10:
+            return Response({'error': 'Describe the issue in at least 10 characters.'}, status=400)
+        session = Session.objects.filter(
+            pk=session_id,
+            schedule__class_group=student.class_group,
+            schedule__student_declarations__student=student,
+            schedule__student_declarations__declared_units=F('unit_id'),
+        ).distinct().first()
+        if not session:
+            return Response({'error': 'This lesson is not part of your enrolled class and unit.'}, status=404)
+        issue, created = LessonIssue.objects.get_or_create(
+            session=session,
+            student=student,
+            category=category,
+            defaults={'description': description},
+        )
+        if not created:
+            issue.description = description
+            issue.status = 'OPEN'
+            issue.resolution = ''
+            issue.reviewed_by = None
+            issue.reviewed_at = None
+            issue.save(update_fields=[
+                'description', 'status', 'resolution', 'reviewed_by', 'reviewed_at',
+            ])
+
+        from accounts.models import notify, User
+        if session.trainer:
+            notify(
+                recipient=session.trainer,
+                title='Student reported a lesson issue',
+                body=f'{student.user.get_full_name()} reported: {dict(LessonIssue.CATEGORIES).get(category)}',
+                notif_type='GENERAL',
+                link='/dashboard/trainer/attendance',
+            )
+        department_id = session.schedule.class_group.intake.programme.department.staff_department_id
+        if department_id:
+            managers = User.objects.filter(
+                role__name='HOD',
+                department_id=department_id,
+                is_active=True,
+            )
+            for manager in managers:
+                notify(
+                    recipient=manager,
+                    title='Student reported a lesson issue',
+                    body=f'{dict(LessonIssue.CATEGORIES).get(category)} · {session.schedule.class_group.code} · {session.unit.unit_code}',
+                    notif_type='GENERAL',
+                    link='/dashboard/hod/attendance',
+                )
+        return Response({
+            'id': issue.pk,
+            'status': issue.status,
+            'category': issue.category,
+        }, status=201 if created else 200)
+
+
+class LessonIssueReviewView(APIView):
+    permission_classes = [IsTrainerOrAbove]
+
+    def post(self, request, issue_id):
+        role = request.user.role_name
+        if role not in ('HOD', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'TRAINER'):
+            return Response({'error': 'You cannot review lesson issues.'}, status=403)
+        issue = get_object_or_404(
+            LessonIssue.objects.select_for_update().select_related('session'),
+            pk=issue_id,
+        )
+        if role == 'TRAINER' and issue.session.trainer_id != request.user.id:
+            return Response({'error': 'Only the assigned trainer can review this issue.'}, status=403)
+        if role == 'HOD' and issue.session.schedule.class_group.intake.programme.department.staff_department_id != request.user.department_id:
+            return Response({'error': 'This issue belongs to another department.'}, status=403)
+        status_value = str(request.data.get('status', '')).upper()
+        if status_value not in ('INVESTIGATING', 'RESOLVED', 'DISMISSED'):
+            return Response({'error': 'Choose a valid issue status.'}, status=400)
+        issue.status = status_value
+        issue.resolution = str(request.data.get('resolution', '')).strip()
+        issue.reviewed_by = request.user
+        issue.reviewed_at = timezone.now()
+        issue.save(update_fields=['status', 'resolution', 'reviewed_by', 'reviewed_at'])
+        return Response({'id': issue.pk, 'status': issue.status, 'resolution': issue.resolution})
+
+
+class SessionStatusView(APIView):
+    permission_classes = [IsTrainerOrAbove]
+
+    @transaction.atomic
+    def post(self, request, session_id):
+        session = get_object_or_404(
+            visible_sessions(request.user).select_for_update(),
+            pk=session_id,
+        )
+        if request.user.role_name == 'TRAINER' and session.trainer_id != request.user.id:
+            return Response({'error': 'Only the assigned trainer can update this lesson.'}, status=403)
+
+        action = str(request.data.get('action', '')).upper()
+        reason = str(request.data.get('reason', '')).strip()
+        if action not in ('DELIVERED', 'MISSED', 'RESCHEDULE'):
+            return Response({'error': 'Action must be DELIVERED, MISSED or RESCHEDULE.'}, status=400)
+        if action in ('MISSED', 'RESCHEDULE') and len(reason) < 10:
+            return Response({'error': 'Provide a reason of at least 10 characters.'}, status=400)
+
+        if action == 'RESCHEDULE':
+            required = ('date', 'start_time', 'end_time')
+            if any(not request.data.get(field) for field in required):
+                return Response({'error': 'Rescheduled date, start time and end time are required.'}, status=400)
+            replacement = Session.objects.create(
+                unit=session.unit,
+                trainer=session.trainer,
+                schedule=session.schedule,
+                session_type=session.session_type,
+                date=request.data['date'],
+                start_time=request.data['start_time'],
+                end_time=request.data['end_time'],
+                venue=str(request.data.get('venue') or session.venue),
+                topic=str(request.data.get('topic') or session.topic),
+                notes=str(request.data.get('notes') or ''),
+                delivery_status='RESCHEDULED',
+                rescheduled_from=session,
+                replacement_reason=reason,
+                status_updated_by=request.user,
+                status_updated_at=timezone.now(),
+            )
+            session.delivery_status = 'MISSED'
+            session.is_cancelled = True
+            session.replacement_reason = reason
+            session.status_updated_by = request.user
+            session.status_updated_at = timezone.now()
+            session.save(update_fields=[
+                'delivery_status', 'is_cancelled', 'replacement_reason',
+                'status_updated_by', 'status_updated_at',
+            ])
+
+            from accounts.models import notify
+            replacement_date = (
+                replacement.date.isoformat()
+                if hasattr(replacement.date, 'isoformat')
+                else str(replacement.date)
+            )
+            replacement_start = (
+                replacement.start_time.strftime('%H:%M')
+                if hasattr(replacement.start_time, 'strftime')
+                else str(replacement.start_time)[:5]
+            )
+            for student in enrolled_students(session):
+                notify(
+                    recipient=student.user,
+                    title='Lesson rescheduled',
+                    body=(
+                        f'{session.unit.unit_name} has moved to {replacement_date} '
+                        f'at {replacement_start}. Reason: {reason}'
+                    ),
+                    notif_type='GENERAL',
+                    link='/dashboard/student/attendance',
+                )
+            from accounts.models import User
+            department_id = session.schedule.class_group.intake.programme.department.staff_department_id
+            managers = User.objects.filter(
+                role__name__in=('HOD', 'PRINCIPAL', 'DEPUTY_PRINCIPAL'),
+                is_active=True,
+            ).filter(
+                Q(department_id=department_id) |
+                Q(role__name__in=('PRINCIPAL', 'DEPUTY_PRINCIPAL'))
+            ).distinct()
+            for manager in managers:
+                notify(
+                    recipient=manager,
+                    title='Trainer lesson rescheduled',
+                    body=f'{session.trainer.get_full_name()} rescheduled {session.unit.unit_name} for {session.schedule.class_group.code}. Reason: {reason}',
+                    notif_type='GENERAL',
+                    link='/dashboard/hod/attendance' if manager.role_name == 'HOD' else '/dashboard/principal',
+                )
+            replacement.refresh_from_db()
+            return Response({
+                'original': SessionSerializer(session).data,
+                'replacement': SessionSerializer(replacement).data,
+            }, status=201)
+
+        session.delivery_status = action
+        session.status_updated_by = request.user
+        session.status_updated_at = timezone.now()
+        if action == 'MISSED':
+            session.replacement_reason = reason
+        session.save(update_fields=[
+            'delivery_status', 'status_updated_by', 'status_updated_at', 'replacement_reason',
+        ])
+        if action == 'MISSED':
+            from accounts.models import User, notify
+            department_id = session.schedule.class_group.intake.programme.department.staff_department_id
+            managers = User.objects.filter(
+                role__name__in=('HOD', 'PRINCIPAL', 'DEPUTY_PRINCIPAL'),
+                is_active=True,
+            ).filter(
+                Q(department_id=department_id) |
+                Q(role__name__in=('PRINCIPAL', 'DEPUTY_PRINCIPAL'))
+            ).distinct()
+            for manager in managers:
+                notify(
+                    recipient=manager,
+                    title='Trainer missed lesson',
+                    body=f'{session.trainer.get_full_name()} missed {session.unit.unit_name} for {session.schedule.class_group.code}. Reason: {reason}',
+                    notif_type='GENERAL',
+                    link='/dashboard/hod/attendance' if manager.role_name == 'HOD' else '/dashboard/principal',
+                )
+        return Response(SessionSerializer(session).data)
 
 
 class SessionRosterView(APIView):
@@ -518,9 +849,12 @@ class MyAttendanceSessionsView(APIView):
         ).select_related('session__unit').order_by('-session__date', '-session__start_time')
         by_week = {}
         recent = []
+        seen_session_ids = set()
         for record in records:
             date = record.session.date
+            seen_session_ids.add(record.session_id)
             recent.append({
+                'session_id': record.session_id,
                 'date': date.isoformat(),
                 'unit_code': record.session.unit.unit_code,
                 'topic': record.session.topic,
@@ -531,6 +865,20 @@ class MyAttendanceSessionsView(APIView):
             bucket = by_week.setdefault(key, {'week': key, 'total': 0, 'present': 0, 'late': 0, 'absent': 0, 'excused': 0})
             bucket['total'] += 1
             bucket[record.status.lower()] += 1
+        scheduled_sessions = Session.objects.filter(
+            schedule__student_declarations__student=student,
+        ).select_related('unit', 'schedule').order_by('-date', '-start_time')
+        for session in scheduled_sessions:
+            if session.pk in seen_session_ids:
+                continue
+            date = session.date
+            recent.append({
+                'session_id': session.pk,
+                'date': date.isoformat(),
+                'unit_code': session.unit.unit_code,
+                'topic': session.topic,
+                'status': session.delivery_status,
+            })
         return Response({
             'weekly_breakdown': list(by_week.values()),
             'recent_sessions': recent[:15],

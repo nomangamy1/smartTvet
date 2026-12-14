@@ -347,6 +347,17 @@ class TeachingResourceAccessTests(TestCase):
         self.assertTrue(created.data['is_practical'])
         self.assertEqual([item['code'] for item in created.data['criteria']], ['PC-1'])
         assessment = created.data['id']
+        moderation_url = base + f'assessments/{assessment}/moderation/'
+        self.assertEqual(
+            self.client.post(moderation_url, {'action': 'SUBMIT'}, format='json').status_code,
+            200,
+        )
+        self.client.force_authenticate(self.hod)
+        self.assertEqual(
+            self.client.post(moderation_url, {'action': 'APPROVE'}, format='json').status_code,
+            200,
+        )
+        self.client.force_authenticate(self.trainer)
         self.assertEqual(self.client.post(base + 'assessments/', {**assessment_data, 'title': 'cat 1'}, format='json').status_code, 400)
         mark_url = base + f'assessments/{assessment}/marks/'
         for student, score in ((self.other_student.pk, '20'), (self.unenrolled.pk, '20'), (self.student.pk, '51'), (self.student.pk, '-1')):

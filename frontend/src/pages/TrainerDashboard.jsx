@@ -77,7 +77,7 @@ export default function TrainerDashboard() {
   return (
     <DashboardLayout
       navItems={navItems}
-      title={isHod ? 'Teaching Tools' : `Welcome, ${user?.first_name || 'Trainer'} 👋`}
+      title={isHod ? 'Teaching Tools' : `Welcome, ${user?.display_name || user?.first_name || user?.full_name?.split(' ')[0] || 'User'} 👋`}
       subtitle={isHod ? 'Optional tools for HODs who also teach' : 'Training Dashboard — Competency Tracking & Student Progress'}
     >
       <div style={{ display: 'flex', borderBottom: '1px solid #111e30', marginBottom: 24, overflowX: 'auto' }}>

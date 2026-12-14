@@ -23,6 +23,44 @@ def open_intakes():
     ).select_related('programme__department')
 
 
+def registration_interests(programme):
+    interests = [
+        programme.department.name,
+        f"{programme.name} specialisation",
+        f"{programme.code} programme",
+        programme.level,
+    ]
+    from assessment.models import CDACCUnit
+    from employment.models import ProgrammeModule
+
+    units = CDACCUnit.objects.filter(
+        programme=programme,
+        is_active=True,
+    ).order_by('sequence_number', 'unit_code')
+    interests.extend(unit.unit_name for unit in units)
+
+    modules = ProgrammeModule.objects.filter(
+        programme=programme,
+        is_active=True,
+    ).prefetch_related('units').order_by('module_number')
+    for module in modules:
+        interests.append(module.module_name)
+        if module.skills_summary:
+            interests.extend(
+                skill.strip()
+                for skill in module.skills_summary.split(',')
+                if skill.strip()
+            )
+        interests.extend(unit.unit_name for unit in module.units.all())
+
+    unique = []
+    for interest in interests:
+        value = str(interest).strip()
+        if value and value not in unique:
+            unique.append(value)
+    return unique[:30]
+
+
 class StudentSignupSerializer(serializers.Serializer):
     first_name = serializers.CharField(max_length=150)
     last_name = serializers.CharField(max_length=150)
@@ -69,6 +107,17 @@ class StudentSignupSerializer(serializers.Serializer):
             raise serializers.ValidationError({
                 'intake_month': 'Applications are not open for this programme and intake.'
             })
+        interests = attrs.get('fields_of_interest', [])
+        allowed = registration_interests(attrs['programme'])
+        unknown = [interest for interest in interests if interest not in allowed]
+        if unknown:
+            raise serializers.ValidationError({
+                'fields_of_interest': 'Select interests from the chosen programme only.'
+            })
+        if len(set(interests)) != len(interests):
+            raise serializers.ValidationError({
+                'fields_of_interest': 'Choose each interest only once.'
+            })
         return attrs
 
     @transaction.atomic
@@ -105,6 +154,7 @@ class RegistrationOptionsView(APIView):
                 'level': programme.level,
                 'entry_requirement': programme.entry_requirement,
                 'department': programme.department.name,
+                'interests': registration_interests(programme),
                 'intakes': [],
             })
             item['intakes'].append({'month': intake.month, 'year': intake.year})

@@ -52,6 +52,7 @@ def below_attendance_threshold(schedule, student):
 def assessment_data(assessment):
     return {
         'id': assessment.pk, 'title': assessment.title, 'assessment_date': assessment.assessment_date,
+        'assessment_kind': assessment.assessment_kind,
         'max_score': str(assessment.max_score), 'created_by': assessment.created_by.get_full_name(),
         'is_practical': assessment.is_practical,
         'moderation_status': assessment.moderation_status,
@@ -69,6 +70,10 @@ def criterion_data(criterion):
 
 class AssessmentInput(serializers.Serializer):
     title = serializers.CharField(max_length=200)
+    assessment_kind = serializers.ChoiceField(
+        choices=['CAT1', 'CAT2', 'INTERNAL1', 'INTERNAL2', 'PRACTICAL', 'OTHER'],
+        default='OTHER',
+    )
     assessment_date = serializers.DateField()
     max_score = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0.01'))
     is_practical = serializers.BooleanField(default=False)
@@ -79,6 +84,14 @@ class MarkInput(serializers.Serializer):
     student = serializers.IntegerField(min_value=1)
     score = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0'))
     reason = serializers.CharField(max_length=500, required=False, allow_blank=True)
+
+
+class BulkMarkInput(serializers.Serializer):
+    rows = serializers.ListField(
+        child=serializers.DictField(),
+        min_length=1,
+        max_length=500,
+    )
 
 
 class EvidenceLinkInput(serializers.Serializer):
@@ -125,6 +138,8 @@ class UnitAssessmentsView(APIView):
                                 for mark in history],
                     'evidence': [{
                         'id': entry.pk, 'title': entry.title,
+                        'files': [{'id': item.pk, 'name': item.file_name, 'url': f'/learning/portfolio/files/{item.pk}/'}
+                                  for item in entry.files.all()],
                         'criteria': [criterion_data(item) for item in entry.criteria.all()],
                         'reviewed_criteria': [
                             criterion_data(item) for review in entry.reviews.all() for item in review.criteria.all()
@@ -199,12 +214,72 @@ class UnitAssessmentMarkView(APIView):
         return Response({'detail': 'Mark recorded.'}, status=status.HTTP_201_CREATED)
 
 
+class UnitAssessmentBulkMarkView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, schedule_id, unit_id, assessment_id):
+        if request.user.role_name not in ('TRAINER', 'HOD'):
+            raise PermissionDenied('Only assigned teaching staff can record marks.')
+        schedule, unit = workspace(request.user, schedule_id, unit_id)
+        serializer = BulkMarkInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        assessment = get_object_or_404(
+            UnitAssessment.objects.select_for_update(),
+            pk=assessment_id,
+            schedule=schedule,
+            unit=unit,
+        )
+        students = {student.pk: student for student in enrolled_students(schedule, unit)}
+        seen = set()
+        created = 0
+        corrected = 0
+        with transaction.atomic():
+            for row in serializer.validated_data['rows']:
+                try:
+                    student_id = int(row['student'])
+                    score = Decimal(str(row['score']))
+                    reason = str(row.get('reason', '')).strip()
+                except (KeyError, TypeError, ValueError):
+                    raise serializers.ValidationError({'rows': 'Each row requires a student and score.'})
+                if student_id not in students:
+                    raise serializers.ValidationError({'student': f'Student {student_id} is not enrolled in this unit.'})
+                if student_id in seen:
+                    raise serializers.ValidationError({'student': f'Duplicate mark row for student {student_id}.'})
+                seen.add(student_id)
+                if score < 0 or score > assessment.max_score:
+                    raise serializers.ValidationError({'score': f'Score for student {student_id} must be between 0 and {assessment.max_score}.'})
+                student = students[student_id]
+                if below_attendance_threshold(schedule, student):
+                    raise serializers.ValidationError({
+                        'student': f'Student {student_id} is below the class attendance threshold.'
+                    })
+                existing = assessment.marks.filter(student=student).exists()
+                if existing and not reason:
+                    raise serializers.ValidationError({'reason': f'A correction reason is required for student {student_id}.'})
+                UnitAssessmentMark.objects.create(
+                    assessment=assessment,
+                    student=student,
+                    score=score,
+                    reason=reason,
+                    author=request.user,
+                    approval_status='PENDING_APPROVAL',
+                )
+                if existing:
+                    corrected += 1
+                else:
+                    created += 1
+        return Response({
+            'detail': 'Class marks recorded.',
+            'created': created,
+            'corrected': corrected,
+            'status': 'PENDING_APPROVAL',
+        }, status=status.HTTP_201_CREATED)
+
+
 class UnitAssessmentModerationView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, schedule_id, unit_id, assessment_id):
-        if request.user.role_name not in ('HOD', 'PRINCIPAL', 'REGISTRAR'):
-            raise PermissionDenied('Only HOD or management may moderate assessments.')
         schedule, unit = workspace(request.user, schedule_id, unit_id)
         assessment = get_object_or_404(
             UnitAssessment.objects.select_for_update(),
@@ -214,8 +289,12 @@ class UnitAssessmentModerationView(APIView):
         if action not in ('SUBMIT', 'APPROVE', 'REVISION_REQUIRED'):
             raise serializers.ValidationError({'action': 'Action must be SUBMIT, APPROVE, or REVISION_REQUIRED.'})
         if action == 'SUBMIT':
+            if request.user.role_name not in ('TRAINER', 'HOD'):
+                raise PermissionDenied('Only assigned trainers or HODs may submit assessments.')
             assessment.moderation_status = 'SUBMITTED'
         else:
+            if request.user.role_name != 'HOD':
+                raise PermissionDenied('Only the assigned HOD may approve or return assessments.')
             if assessment.moderation_status != 'SUBMITTED':
                 raise serializers.ValidationError({'action': 'Submit the assessment for moderation first.'})
             assessment.moderation_status = 'APPROVED' if action == 'APPROVE' else 'REVISION_REQUIRED'
@@ -232,8 +311,8 @@ class UnitAssessmentMarkApprovalView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, schedule_id, unit_id, assessment_id, mark_id):
-        if request.user.role_name not in ('HOD', 'PRINCIPAL', 'REGISTRAR'):
-            raise PermissionDenied('Only HOD or management may approve marks.')
+        if request.user.role_name != 'HOD':
+            raise PermissionDenied('Only the assigned HOD may approve marks.')
         schedule, unit = workspace(request.user, schedule_id, unit_id)
         mark = get_object_or_404(
             UnitAssessmentMark.objects.select_for_update(),

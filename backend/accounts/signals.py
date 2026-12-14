@@ -19,10 +19,25 @@ def notify_enrolled_students_of_session(sender, instance, created, **kwargs):
         module_declarations__declared_units=instance.unit,
     ).distinct().select_related('user')
     for student in students:
+        date_value = (
+            instance.date.isoformat()
+            if hasattr(instance.date, 'isoformat')
+            else str(instance.date)
+        )
+        start_value = (
+            instance.start_time.strftime('%H:%M')
+            if hasattr(instance.start_time, 'strftime')
+            else str(instance.start_time)[:5]
+        )
+        end_value = (
+            instance.end_time.strftime('%H:%M')
+            if hasattr(instance.end_time, 'strftime')
+            else str(instance.end_time)[:5]
+        )
         notify(
             recipient=student.user,
             title=f'New attendance session: {instance.unit.unit_name}',
-            body=f'{instance.date.isoformat()} · {instance.start_time.strftime("%H:%M")}–{instance.end_time.strftime("%H:%M")} · {instance.topic or "Class session"} · {instance.venue or "Venue to be confirmed"}',
+            body=f'{date_value} · {start_value}–{end_value} · {instance.topic or "Class session"} · {instance.venue or "Venue to be confirmed"}',
             notif_type='GENERAL',
             link='/dashboard/student/attendance',
         )
