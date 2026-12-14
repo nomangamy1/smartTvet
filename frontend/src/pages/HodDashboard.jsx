@@ -36,6 +36,12 @@ export default function HodDashboard() {
 
   return (
     <DashboardLayout navItems={navItems} title={`Welcome, ${user?.display_name || user?.first_name || user?.full_name?.split(' ')[0] || 'User'}`} subtitle="Head of Department Dashboard">
+      <style>{`
+        @media (max-width: 640px) {
+          .accountability-row { grid-template-columns: 1fr 1fr !important; }
+          .accountability-row > div:first-child { grid-column: 1 / -1; }
+        }
+      `}</style>
       {loading && <p>Loading your department…</p>}
       {error && <p role="alert" style={{ color: '#f87171' }}>{error}</p>}
       {department && <h2>{department.name} ({department.code})</h2>}
@@ -46,7 +52,7 @@ export default function HodDashboard() {
           ? <p>No lesson-delivery records are available yet.</p>
           : <div style={{ display: 'grid', gap: 10 }}>
             {accountability.map(trainer => (
-              <article key={trainer.trainer_id} style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 1fr) repeat(4, minmax(90px, auto))', gap: 10, alignItems: 'center', padding: 12, border: '1px solid #1e2d40', borderRadius: 8 }}>
+              <article className="accountability-row" key={trainer.trainer_id} style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 1fr) repeat(4, minmax(90px, auto))', gap: 10, alignItems: 'center', padding: 12, border: '1px solid #1e2d40', borderRadius: 8 }}>
                 <div>
                   <strong>{trainer.trainer_name}</strong>
                   <div style={{ color: trainer.reliability === 'CONCERN' ? '#ef4444' : trainer.reliability === 'WATCH' ? '#f59e0b' : '#00d4aa', fontSize: '0.75rem' }}>{trainer.reliability}</div>

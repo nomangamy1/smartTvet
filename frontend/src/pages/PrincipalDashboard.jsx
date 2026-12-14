@@ -41,6 +41,12 @@ export default function PrincipalDashboard() {
 
     return (
         <DashboardLayout navItems={navItems} title={`Welcome, ${user?.display_name || user?.first_name || user?.full_name?.split(' ')[0] || 'User'} 👋`}>
+        <style>{`
+            @media (max-width: 640px) {
+                .accountability-row { grid-template-columns: 1fr 1fr !important; }
+                .accountability-row > div:first-child { grid-column: 1 / -1; }
+            }
+        `}</style>
             {error && <p role="alert" style={{ color: '#f87171' }}>{error}</p>}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
                 {cards.map(card => (
@@ -55,7 +61,7 @@ export default function PrincipalDashboard() {
                 {accountability.length === 0
                     ? <p style={{ color: '#94a3b8' }}>No trainer delivery records are available yet.</p>
                     : accountability.map(trainer => (
-                        <article key={trainer.trainer_id} style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 1fr) repeat(4, minmax(90px, auto))', gap: 10, alignItems: 'center', borderTop: '1px solid #1e293b', padding: '12px 0' }}>
+                        <article className="accountability-row" key={trainer.trainer_id} style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 1fr) repeat(4, minmax(90px, auto))', gap: 10, alignItems: 'center', borderTop: '1px solid #1e293b', padding: '12px 0' }}>
                             <div><strong>{trainer.trainer_name}</strong><div style={{ color: '#94a3b8', fontSize: '0.75rem' }}>{trainer.department}</div></div>
                             <span>Delivered {trainer.delivered}</span>
                             <span>Missed {trainer.missed}</span>

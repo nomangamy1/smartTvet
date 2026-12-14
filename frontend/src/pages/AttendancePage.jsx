@@ -112,7 +112,7 @@ function StudentAttendanceView() {
           )}
 
           {/* ── Attendance KPI cards ── */}
-          <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(160px,1fr))', gap:12, marginBottom:20 }}>
+          <div className="attendance-kpis" style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(160px,1fr))', gap:12, marginBottom:20 }}>
             <div style={{ ...card, borderTop:`2px solid ${rateColor}`, textAlign:'center' }}>
               <div style={{ fontSize:'2rem', fontWeight:800, color:rateColor, fontFamily:"system-ui, sans-serif" }}>
                 {myData?.attendance_rate != null ? `${myData.attendance_rate}%` : '—'}
@@ -387,6 +387,16 @@ function TrainerAttendanceView({ departmentView }) {
 
   return (
     <DashboardLayout navItems={navItems} title={departmentView ? 'Department Attendance' : 'Smart Attendance'} subtitle={departmentView ? 'Recorded class registers for your department' : 'Class attendance registers'}>
+      <style>{`
+        @media (max-width: 640px) {
+          .attendance-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+          .attendance-session-card { align-items: flex-start !important; flex-wrap: wrap; }
+          .attendance-session-card > div:nth-child(2) { min-width: calc(100% - 68px); }
+          .attendance-status-actions { width: 100%; }
+          .attendance-status-actions button { min-height: 44px; flex: 1; }
+          .attendance-table-wrap { overflow-x: auto; width: 100%; }
+        }
+      `}</style>
       {error && <div role="alert" style={errBox}>{error}</div>}
       <div style={tabs}>
         {[
@@ -438,7 +448,7 @@ function SessionsView({ sessions, onOpen, onStatus, departmentView }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {sessions.map(s => (
-        <div key={s.id} style={{ ...card, display: 'flex', alignItems: 'center', gap: 20, padding: '16px 20px' }}>
+        <div className="attendance-session-card" key={s.id} style={{ ...card, display: 'flex', alignItems: 'center', gap: 20, padding: '16px 20px' }}>
           <div style={{ width: 48, height: 48, borderRadius: 10, background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.3rem', flexShrink: 0 }}>
             {s.session_type === 'PRACTICAL' ? '🔧' : s.session_type === 'EXAM' ? '📝' : '📖'}
           </div>
@@ -463,7 +473,7 @@ function SessionsView({ sessions, onOpen, onStatus, departmentView }) {
             style={{ padding: '8px 18px', background: 'rgba(59,130,246,0.15)', border: '1px solid rgba(59,130,246,0.3)', borderRadius: 8, color: '#3b82f6', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
             {s.attendance_count > 0 ? '✏ Edit Register' : '✅ Mark Attendance'}
           </button>
-          {!departmentView && s.delivery_status === 'SCHEDULED' && <div style={{ display: 'flex', gap: 6 }}>
+          {!departmentView && s.delivery_status === 'SCHEDULED' && <div className="attendance-status-actions" style={{ display: 'flex', gap: 6 }}>
             <button type="button" onClick={() => onStatus(s, 'MISSED')}
               style={{ padding: '8px 10px', background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.25)', borderRadius: 8, color: '#f87171', cursor: 'pointer', fontSize: '0.72rem' }}>
               Missed
@@ -522,7 +532,7 @@ function RegisterView({ session, roster, markStatus, setMarkStatus, onSubmit, on
         </>}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 20 }}>
+      <div className="attendance-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 20 }}>
         {[
           { label: 'Total',   val: total,        color: '#3b82f6' },
           { label: 'Marked',  val: marked,       color: '#f59e0b' },
@@ -639,7 +649,7 @@ function RiskView({ riskList = [], summary = null, error }) {
   return (
     <div>
       {summary && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 24 }}>
+        <div className="attendance-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 24 }}>
           {[
             { label: 'Total Tracked', val: summary.total,    color: '#3b82f6' },
             { label: 'Critical',      val: summary.critical, color: '#ef4444' },

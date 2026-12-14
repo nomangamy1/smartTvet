@@ -104,8 +104,8 @@ export default function LoginPage() {
           border: none;
           color: #365a79;
           border-radius: 50%;
-          width: 36px;
-          height: 36px;
+          width: 44px;
+          height: 44px;
           cursor: pointer;
           display: flex;
           align-items: center;
@@ -180,6 +180,9 @@ export default function LoginPage() {
           color: #174f83;
           font-size: 0.72rem;
           cursor: pointer;
+          min-height: 44px;
+          display: inline-flex;
+          align-items: center;
           font-weight: 600;
           transition: color 0.15s;
         }
@@ -240,6 +243,7 @@ export default function LoginPage() {
             border-radius: 16px;
           }
           .login-header h2 { font-size: 1.35rem; }
+          .login-card { max-height: calc(100dvh - 32px); overflow-y: auto; }
         }
       `}</style>
 

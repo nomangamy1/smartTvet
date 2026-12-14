@@ -10,6 +10,7 @@ export default function DashboardLayout({ children, navItems, title, subtitle, l
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleLogout = async () => {
     await logout();
@@ -18,8 +19,14 @@ export default function DashboardLayout({ children, navItems, title, subtitle, l
 
   return (
     <div className="smarttvet-root" style={styles.root}>
+      {mobileOpen && <button
+        type="button"
+        aria-label="Close navigation"
+        className="smarttvet-mobile-backdrop"
+        onClick={() => setMobileOpen(false)}
+      />}
       {/* Sidebar */}
-      <div style={{ ...styles.sidebar, width: collapsed ? 72 : 240 }}>
+      <div className={mobileOpen ? 'smarttvet-sidebar mobile-open' : 'smarttvet-sidebar'} style={{ ...styles.sidebar, width: collapsed ? 72 : 240 }}>
         <div style={styles.sidebarTop}>
           <div style={styles.brandMini}>
             <div style={{
@@ -54,10 +61,14 @@ export default function DashboardLayout({ children, navItems, title, subtitle, l
             return (
               <button
                 key={item.path}
-                onClick={() => navigate(item.path)}
                 style={{
                   ...styles.navItem,
                   ...(active ? styles.navItemActive : {}),
+                }}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  navigate(item.path);
+                  setMobileOpen(false);
                 }}
                 title={collapsed ? item.label : ''}
                 aria-current={active ? 'page' : undefined}
@@ -94,40 +105,88 @@ export default function DashboardLayout({ children, navItems, title, subtitle, l
       </div>
 
       {/* Main content */}
-      <div style={styles.main}>
+      <div className="smarttvet-main" style={styles.main}>
         {/* Top bar */}
-        <div style={styles.topBar}>
-          <div>
-            <h1 style={styles.pageTitle}>{title}</h1>
-            <p style={styles.pageSubtitle}>{subtitle}</p>
+        <div className="top-bar-mobile" style={styles.topBar}>
+          <div className="smarttvet-mobile-title">
+            <button
+              type="button"
+              className="smarttvet-mobile-menu"
+              aria-label="Open navigation"
+              onClick={() => setMobileOpen(true)}
+            >
+              ☰
+            </button>
+            <div>
+              <h1 style={styles.pageTitle}>{title}</h1>
+              <p style={styles.pageSubtitle}>{subtitle}</p>
+            </div>
           </div>
-          <div style={styles.topBarRight}>
+          <div className="smarttvet-top-actions" style={styles.topBarRight}>
             <NotificationBell />
-            <div style={styles.liveIndicator}>
+            <div className="smarttvet-live" style={styles.liveIndicator}>
               <span style={styles.liveDot} />
               LIVE
             </div>
-            <div style={styles.timeBadge}>
+            <div className="smarttvet-time" style={styles.timeBadge}>
               {new Date().toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
             </div>
           </div>
         </div>
 
         {/* Page content */}
-        <div style={{ ...styles.content, ...(lightContent ? styles.lightContent : {}) }}>{children}</div>
+        <div className="smarttvet-content" style={{ ...styles.content, ...(lightContent ? styles.lightContent : {}) }}>{children}</div>
       </div>
 
       <style>{`
         @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
         [aria-current="page"] + * { }
         button { font-family: inherit; }
+        .smarttvet-mobile-menu { display: none; width: 44px; height: 44px; flex: 0 0 44px; align-items: center; justify-content: center; border: 1px solid #8eb8d8; border-radius: 10px; background: rgba(255,255,255,0.08); color: #fff; font-size: 1.15rem; cursor: pointer; }
         .smarttvet-root nav button:hover {
           background: rgba(126, 178, 217, 0.16);
           border-color: rgba(158, 201, 235, 0.22);
           transform: translateX(2px);
         }
         @media (max-width: 820px) {
-          .smarttvet-root { overflow: auto; }
+          .smarttvet-root { height: 100dvh; min-height: 100vh; overflow: hidden; }
+          .smarttvet-sidebar {
+            position: fixed !important;
+            z-index: 1001;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 260px !important;
+            transform: translateX(-102%);
+            transition: transform 0.22s ease;
+            box-shadow: 18px 0 44px rgba(2, 18, 34, 0.38);
+          }
+          .smarttvet-sidebar.mobile-open { transform: translateX(0); }
+          .smarttvet-mobile-backdrop {
+            position: fixed;
+            z-index: 1000;
+            inset: 0;
+            border: 0;
+            background: rgba(2, 18, 34, 0.58);
+          }
+          .smarttvet-mobile-menu {
+            display: inline-flex !important;
+          }
+          .smarttvet-mobile-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+          .smarttvet-root .smarttvet-main { width: 100%; }
+        }
+        @media (max-width: 640px) {
+          .smarttvet-root .top-bar-mobile { padding: 10px 12px !important; flex-wrap: nowrap; gap: 8px; }
+          .smarttvet-root .top-bar-mobile > div:last-child { flex: 0 0 auto; }
+          .smarttvet-mobile-title { max-width: calc(100% - 52px); }
+          .smarttvet-mobile-title > div { min-width: 0; }
+          .smarttvet-mobile-title h1,
+          .smarttvet-mobile-title p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+          .smarttvet-root .smarttvet-live,
+          .smarttvet-root .smarttvet-time { display: none; }
+          .smarttvet-root .smarttvet-content { padding: 16px 12px 24px !important; }
+          .smarttvet-root h1 { font-size: 1.05rem !important; }
+          .smarttvet-root [style*="grid-template-columns"] { gap: 10px; }
         }
       `}</style>
     </div>
