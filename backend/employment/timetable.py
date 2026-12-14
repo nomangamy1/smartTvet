@@ -7,21 +7,19 @@ from io import BytesIO
 import json
 
 from django.db import transaction
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.parsers import MultiPartParser, FormParser
 from django.db.models import Exists, OuterRef
 
 from accounts.models import Department, User
 from assessment.models import CDACCUnit
 from programmes.hod_views import hod_department
 from programmes.models import ClassGroup
-from .models import DepartmentTimetable, TimetableLesson, TrainerAlias, LearningPlan, SessionPlan, ModuleSchedule
+from .models import DepartmentTimetable, TimetableLesson, TrainerAlias
 from .teaching_access import trainer_assignments
 from .timetable_grid import extract_grid
 
@@ -252,30 +250,6 @@ class TimetablePublishView(APIView):
                 weekday=DAYS.index(row['day']), starts_at=row['start'], ends_at=row['end'], venue=row['venue'],
             ) for row in data['rows']
         ])
-        from accounts.models import notify
-        notified_users = set()
-        for row in data['rows']:
-            for student in row['group'].students.filter(status='ACTIVE', user__is_active=True):
-                key = ('student', student.user_id)
-                if key not in notified_users:
-                    notified_users.add(key)
-                    notify(
-                        recipient=student.user,
-                        title='Timetable published',
-                        body=f'A new timetable is available for {row["group"].code}.',
-                        notif_type='GENERAL',
-                        link='/dashboard/timetable',
-                    )
-            key = ('trainer', row['trainer'].id)
-            if key not in notified_users:
-                notified_users.add(key)
-                notify(
-                    recipient=row['trainer'],
-                    title='Teaching timetable published',
-                    body=f'Your lessons are available for {row["group"].code}.',
-                    notif_type='GENERAL',
-                    link='/dashboard/timetable',
-                )
         return Response({'id': timetable.id, 'message': 'Timetable published.'}, status=status.HTTP_201_CREATED)
 
 
@@ -502,276 +476,6 @@ class DepartmentTimetableSearchView(APIView):
             'trainers': serialize_stats(trainer_stats, ('unit_codes', 'class_codes')),
             'classes': serialize_stats(class_stats, ('unit_codes', 'trainer_emails')),
             'units': serialize_stats(unit_stats, ('class_codes', 'trainer_emails')),
-        })
-
-
-class LearningPlanView(APIView):
-    permission_classes = [IsAuthenticated]
-    parser_classes = [MultiPartParser, FormParser]
-
-    def get(self, request):
-        if request.user.role_name not in ('TRAINER', 'HOD'):
-            raise PermissionDenied('Only trainers and HODs can view learning plans.')
-        plans = LearningPlan.objects.select_related(
-            'schedule', 'unit', 'uploaded_by'
-        )
-        schedule_id = request.query_params.get('schedule')
-        unit_id = request.query_params.get('unit')
-        if schedule_id:
-            plans = plans.filter(schedule_id=schedule_id)
-        if unit_id:
-            plans = plans.filter(unit_id=unit_id)
-        if request.user.role_name == 'TRAINER':
-            from .teaching_access import trainer_assignments
-            assigned = trainer_assignments(request.user)
-            plans = plans.filter(
-                schedule__in=assigned.values('schedule'),
-                unit_id__in=assigned.values('unit'),
-            )
-        else:
-            department = hod_department(request.user)
-            plans = plans.filter(
-                schedule__class_group__intake__programme__department__staff_department=department
-            )
-        return Response([
-            {
-                'id': plan.id,
-                'title': plan.title,
-                'file_name': plan.file_name,
-                'objectives': plan.objectives,
-                'reviewed': plan.reviewed,
-                'uploaded_at': plan.uploaded_at,
-                'schedule': plan.schedule_id,
-                'unit': plan.unit_id,
-            }
-            for plan in plans.order_by('-uploaded_at')
-        ])
-
-    def post(self, request):
-        if request.user.role_name not in ('TRAINER', 'HOD'):
-            raise PermissionDenied('Only trainers and HODs can upload learning plans.')
-        schedule_id = request.data.get('schedule')
-        unit_id = request.data.get('unit')
-        title = str(request.data.get('title', '')).strip()
-        upload = request.FILES.get('file')
-        if not schedule_id or not unit_id or not title or not upload:
-            raise ValidationError({'detail': 'Schedule, unit, title and file are required.'})
-        if upload.size > 10 * 1024 * 1024:
-            raise ValidationError({'file': 'The learning plan must be no larger than 10 MB.'})
-        if not upload.name.lower().endswith('.pdf'):
-            raise ValidationError({'file': 'Upload a text-based PDF learning plan.'})
-
-        schedule = get_object_or_404(ModuleSchedule, pk=schedule_id)
-        unit = get_object_or_404(schedule.assigned_units, pk=unit_id)
-        if request.user.role_name == 'TRAINER':
-            from .teaching_access import trainer_assignments
-            if not trainer_assignments(request.user).filter(schedule=schedule, unit=unit).exists():
-                raise PermissionDenied('You are not assigned to this class and unit.')
-        else:
-            department = hod_department(request.user)
-            if schedule.class_group.intake.programme.department.staff_department_id != department.pk:
-                raise PermissionDenied('This schedule is outside your department.')
-
-        extracted = ''
-        try:
-            from pypdf import PdfReader
-            reader = PdfReader(upload, strict=True)
-            extracted = '\n'.join(page.extract_text() or '' for page in reader.pages[:20])
-        except Exception as exc:
-            raise ValidationError({'file': 'Could not read the PDF text.'}) from exc
-
-        objectives = []
-        for line in extracted.splitlines():
-            clean = re.sub(r'^[\s•\-0-9.)]+', '', line).strip()
-            if clean and ('objective' in clean.casefold() or len(clean) < 180):
-                if clean not in objectives:
-                    objectives.append(clean)
-            if len(objectives) >= 8:
-                break
-
-        plan = LearningPlan.objects.create(
-            schedule=schedule,
-            unit=unit,
-            title=title,
-            file=upload,
-            file_name=upload.name,
-            extracted_text=extracted[:100000],
-            objectives=objectives,
-            uploaded_by=request.user,
-        )
-        return Response({
-            'id': plan.id,
-            'title': plan.title,
-            'objectives': plan.objectives,
-            'reviewed': plan.reviewed,
-            'message': 'Learning plan uploaded. Review the extracted objectives before generating session plans.',
-        }, status=status.HTTP_201_CREATED)
-
-
-class SessionPlanView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request):
-        schedule_id = request.query_params.get('schedule')
-        unit_id = request.query_params.get('unit')
-        plans = SessionPlan.objects.select_related(
-            'schedule', 'unit', 'learning_plan', 'lesson'
-        )
-        if schedule_id:
-            plans = plans.filter(schedule_id=schedule_id)
-        if unit_id:
-            plans = plans.filter(unit_id=unit_id)
-        if request.user.role_name == 'STUDENT':
-            from students.models import StudentProfile
-            profile = getattr(request.user, 'student_profile', None)
-            if not profile or profile.status != 'ACTIVE':
-                raise PermissionDenied('Only active students can view published session plans.')
-            plans = plans.filter(
-                status='PUBLISHED',
-                schedule__class_group=profile.class_group,
-            )
-        elif request.user.role_name == 'TRAINER':
-            from .teaching_access import trainer_assignments
-            assigned = trainer_assignments(request.user)
-            plans = plans.filter(
-                schedule__in=assigned.values('schedule'),
-                unit_id__in=assigned.values('unit'),
-            )
-        elif request.user.role_name == 'HOD':
-            department = hod_department(request.user)
-            plans = plans.filter(
-                schedule__class_group__intake__programme__department__staff_department=department
-            )
-        else:
-            raise PermissionDenied('Session plans are restricted to the class, trainer or HOD.')
-        return Response([
-            {
-                'id': plan.id,
-                'title': plan.title,
-                'planned_date': plan.planned_date,
-                'starts_at': plan.starts_at,
-                'ends_at': plan.ends_at,
-                'objectives': plan.objectives,
-                'content': plan.content,
-                'status': plan.status,
-                'notify_sent': plan.notify_sent,
-                'notify_sent_at': plan.notify_sent_at,
-                'learning_plan': plan.learning_plan_id,
-            }
-            for plan in plans.order_by('planned_date', 'starts_at')
-        ])
-
-    def post(self, request):
-        if request.user.role_name not in ('TRAINER', 'HOD'):
-            raise PermissionDenied('Only trainers and HODs can create session plans.')
-        learning_plan_id = request.data.get('learning_plan')
-        plan = get_object_or_404(LearningPlan, pk=learning_plan_id)
-        schedule = plan.schedule
-        unit = plan.unit
-        if request.user.role_name == 'TRAINER':
-            from .teaching_access import trainer_assignments
-            if not trainer_assignments(request.user).filter(schedule=schedule, unit=unit).exists():
-                raise PermissionDenied('You are not assigned to this class and unit.')
-        else:
-            department = hod_department(request.user)
-            if schedule.class_group.intake.programme.department.staff_department_id != department.pk:
-                raise PermissionDenied('This schedule is outside your department.')
-
-        try:
-            planned_date = serializers.DateField().run_validation(request.data.get('planned_date'))
-            starts_at = serializers.TimeField().run_validation(request.data.get('starts_at'))
-            ends_at = serializers.TimeField().run_validation(request.data.get('ends_at'))
-        except serializers.ValidationError:
-            raise
-        if ends_at <= starts_at:
-            raise ValidationError({'ends_at': 'End time must be after start time.'})
-
-        objectives = request.data.get('objectives')
-        if objectives is None:
-            objectives = plan.objectives
-        if not isinstance(objectives, list) or not objectives:
-            raise ValidationError({'objectives': 'At least one reviewed objective is required.'})
-        title = str(request.data.get('title', f'Session plan — {unit.unit_name}')).strip()
-        content = str(request.data.get('content', '')).strip()
-        if not content:
-            content = '\n'.join([
-                f'Unit: {unit.unit_name}',
-                f'Class: {schedule.class_group.code}',
-                'Objectives:',
-                *[f'- {objective}' for objective in objectives],
-                'Activities:',
-                '- Review prior learning',
-                '- Trainer explanation and guided practice',
-                '- Student practical activity',
-                '- Recap and questions',
-            ])
-        lesson_id = request.data.get('lesson')
-        lesson = None
-        if lesson_id:
-            lesson = get_object_or_404(TimetableLesson, pk=lesson_id)
-
-        session_plan = SessionPlan.objects.create(
-            schedule=schedule,
-            unit=unit,
-            lesson=lesson,
-            learning_plan=plan,
-            planned_date=planned_date,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            title=title,
-            objectives=objectives,
-            content=content,
-            status='DRAFT',
-            created_by=request.user,
-        )
-        plan.reviewed = True
-        plan.save(update_fields=['reviewed'])
-        return Response({
-            'id': session_plan.id,
-            'status': session_plan.status,
-            'title': session_plan.title,
-            'objectives': session_plan.objectives,
-            'content': session_plan.content,
-        }, status=status.HTTP_201_CREATED)
-
-
-class PublishSessionPlanView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request, pk):
-        plan = get_object_or_404(SessionPlan, pk=pk)
-        if request.user.role_name not in ('TRAINER', 'HOD'):
-            raise PermissionDenied('Only trainers and HODs can publish session plans.')
-        if request.user.role_name == 'TRAINER':
-            from .teaching_access import trainer_assignments
-            if not trainer_assignments(request.user).filter(
-                schedule=plan.schedule,
-                unit=plan.unit,
-            ).exists():
-                raise PermissionDenied('You are not assigned to this class and unit.')
-        else:
-            department = hod_department(request.user)
-            if plan.schedule.class_group.intake.programme.department.staff_department_id != department.pk:
-                raise PermissionDenied('This session plan is outside your department.')
-        if plan.status == 'PUBLISHED':
-            return Response({'message': 'Session plan already published.', 'id': plan.id})
-
-        plan.status = 'PUBLISHED'
-        plan.save(update_fields=['status'])
-        from accounts.models import notify
-        students = plan.schedule.class_group.students.filter(status='ACTIVE', user__is_active=True)
-        for student in students:
-            notify(
-                recipient=student.user,
-                title=f'Session plan: {plan.title}',
-                body=f'{plan.planned_date} {plan.starts_at.strftime("%H:%M")}–{plan.ends_at.strftime("%H:%M")} · {plan.schedule.class_group.code} · {plan.unit.unit_name}',
-                notif_type='GENERAL',
-                link='/dashboard/learning',
-            )
-        return Response({
-            'message': 'Session plan published.',
-            'id': plan.id,
-            'student_notifications': students.count(),
         })
 
 

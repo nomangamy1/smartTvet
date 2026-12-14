@@ -70,6 +70,64 @@ class ResourceView(models.Model):
         unique_together = ('resource', 'user')
 
 
+def learning_plan_upload_path(instance, filename):
+    return f"learning_plans/unit_{instance.unit_id}/{filename}"
+
+
+class UnitLearningPlan(models.Model):
+    schedule = models.ForeignKey(
+        'employment.ModuleSchedule', on_delete=models.CASCADE, related_name='learning_plans'
+    )
+    unit = models.ForeignKey(
+        'assessment.CDACCUnit', on_delete=models.PROTECT, related_name='learning_plans'
+    )
+    title = models.CharField(max_length=200)
+    file = models.FileField(upload_to=learning_plan_upload_path, max_length=255)
+    file_name = models.CharField(max_length=255)
+    source_text = models.TextField(blank=True)
+    objectives = models.JSONField(default=list)
+    uploaded_by = models.ForeignKey(
+        'accounts.User', on_delete=models.PROTECT, related_name='learning_plan_uploads'
+    )
+    generated_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-generated_at', '-pk']
+
+
+class SessionPlan(models.Model):
+    lesson = models.OneToOneField(
+        'employment.TimetableLesson', on_delete=models.CASCADE, related_name='session_plan'
+    )
+    schedule = models.ForeignKey(
+        'employment.ModuleSchedule', on_delete=models.CASCADE, related_name='session_plans'
+    )
+    unit = models.ForeignKey(
+        'assessment.CDACCUnit', on_delete=models.PROTECT, related_name='session_plans'
+    )
+    learning_plan = models.ForeignKey(
+        UnitLearningPlan, on_delete=models.PROTECT, related_name='session_plans'
+    )
+    title = models.CharField(max_length=200)
+    objectives = models.JSONField(default=list)
+    content = models.TextField()
+    status = models.CharField(
+        max_length=20,
+        choices=[('DRAFT', 'Draft'), ('APPROVED', 'Approved'), ('SENT', 'Sent')],
+        default='DRAFT',
+    )
+    reviewed_by = models.ForeignKey(
+        'accounts.User', on_delete=models.PROTECT, null=True, blank=True, related_name='reviewed_session_plans'
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    generated_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['lesson__weekday', 'lesson__starts_at', 'pk']
+
+
 class LearningTask(models.Model):
     schedule = models.ForeignKey('employment.ModuleSchedule', on_delete=models.PROTECT, related_name='learning_tasks')
     unit = models.ForeignKey('assessment.CDACCUnit', on_delete=models.PROTECT, related_name='learning_tasks')

@@ -22,20 +22,14 @@ export default function UnitAssessments({ selection, isStudent, portfolioVersion
   const [maximum, setMaximum] = useState('');
   const [selectedCriteria, setSelectedCriteria] = useState([]);
   const [isPractical, setIsPractical] = useState(false);
-  const [poe, setPoe] = useState(null);
 
   useEffect(() => {
     let active = true;
     api.get(`${url}assessments/`).then(response => {
       if (active) setData(response.data);
     }).catch(error => { if (active) setError(errorText(error)); });
-    if (!isStudent) {
-      api.get(`${url}poe-summary/`)
-        .then(response => { if (active) setPoe(response.data); })
-        .catch(() => {});
-    }
     return () => { active = false; };
-  }, [url, portfolioVersion, isStudent]);
+  }, [url, portfolioVersion]);
 
   const refresh = async () => setData((await api.get(`${url}assessments/`)).data);
   const perform = async (path, body, success) => {
@@ -66,38 +60,6 @@ export default function UnitAssessments({ selection, isStudent, portfolioVersion
   return <>
     <h3>Continuous assessments</h3>
     <p>Guideline: at least three continuous assessments per unit. The count below reflects distinct assessment records with marks, not verified evidence or coverage of performance criteria. It is not an official CDACC result.</p>
-    {!isStudent && poe && (
-      <section style={{ border: '1px solid #c8dcec', borderRadius: 8, padding: 14, marginBottom: 14, background: '#f8fbfd' }}>
-        <h4 style={{ marginTop: 0 }}>POE / evidence summary</h4>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
-          {[
-            ['Complete', poe.complete_count, poe.complete_percent, '#087a5b'],
-            ['Partial', poe.partial_count, poe.partial_percent, '#92600a'],
-            ['Missing', poe.missing_count, poe.missing_percent, '#b91c1c'],
-          ].map(([label, count, percent, color]) => (
-            <div key={label} style={{ border: `1px solid ${color}55`, borderRadius: 8, padding: 10, background: '#fff' }}>
-              <strong style={{ color, display: 'block' }}>{percent == null ? '—' : `${percent}%`}</strong>
-              <span style={{ color: '#17324d', fontSize: 12 }}>{label}: {count}/{poe.total}</span>
-            </div>
-          ))}
-        </div>
-        {(poe.partial.length > 0 || poe.missing.length > 0) && (
-          <details style={{ marginTop: 10 }}>
-            <summary>Show students needing attention</summary>
-            {poe.partial.map(student => (
-              <p key={student.student_id} style={{ color: '#92600a', fontSize: 12, margin: '6px 0' }}>
-                <strong>{student.admission_number}</strong> · {student.name} · Partial — {student.reason}
-              </p>
-            ))}
-            {poe.missing.map(student => (
-              <p key={student.student_id} style={{ color: '#b91c1c', fontSize: 12, margin: '6px 0' }}>
-                <strong>{student.admission_number}</strong> · {student.name} · Missing
-              </p>
-            ))}
-          </details>
-        )}
-      </section>
-    )}
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
     {!isStudent && <form onSubmit={create}>

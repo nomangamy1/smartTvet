@@ -6,6 +6,53 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 
+@receiver(post_save, sender='attendance.Session')
+def notify_enrolled_students_of_session(sender, instance, created, **kwargs):
+    if not created or not instance.schedule_id or instance.is_cancelled:
+        return
+    from accounts.models import notify
+    from students.models import StudentProfile
+    students = StudentProfile.objects.filter(
+        status='ACTIVE',
+        class_group=instance.schedule.class_group,
+        module_declarations__schedule=instance.schedule,
+        module_declarations__declared_units=instance.unit,
+    ).distinct().select_related('user')
+    for student in students:
+        notify(
+            recipient=student.user,
+            title=f'New attendance session: {instance.unit.unit_name}',
+            body=f'{instance.date.isoformat()} · {instance.start_time.strftime("%H:%M")}–{instance.end_time.strftime("%H:%M")} · {instance.topic or "Class session"} · {instance.venue or "Venue to be confirmed"}',
+            notif_type='GENERAL',
+            link='/dashboard/student/attendance',
+        )
+
+
+@receiver(post_save, sender='attendance.CheckInWindow')
+def notify_students_checkin_open(sender, instance, created, **kwargs):
+    if instance.closed_at:
+        return
+    from accounts.models import notify
+    from students.models import StudentProfile
+    session = instance.session
+    if not session.schedule_id or session.is_cancelled:
+        return
+    students = StudentProfile.objects.filter(
+        status='ACTIVE',
+        class_group=session.schedule.class_group,
+        module_declarations__schedule=session.schedule,
+        module_declarations__declared_units=session.unit,
+    ).distinct().select_related('user')
+    for student in students:
+        notify(
+            recipient=student.user,
+            title='Attendance check-in is open',
+            body=f'{session.unit.unit_name} · {session.topic or "Class session"} · Check in before the window closes.',
+            notif_type='GENERAL',
+            link='/dashboard/student/attendance',
+        )
+
+
 @receiver(post_save, sender='employment.StudentSelfReportedResult')
 def recompute_module_progress_on_verification(sender, instance, created, **kwargs):
     """Recompute module progress when a self-reported result is verified."""

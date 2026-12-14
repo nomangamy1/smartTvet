@@ -65,11 +65,11 @@ services:
       db:
         condition: service_healthy
 
-  session-plan-notifications:
+  session-plan-worker:
     image: smarttvet-backend
     build: ./backend
     restart: always
-    command: python manage.py send_session_plan_notifications --continuous --interval 60
+    command: python manage.py send_session_plans --continuous
     environment: *backend_environment
     volumes:
       - ./backend:/app

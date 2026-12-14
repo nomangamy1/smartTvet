@@ -4,14 +4,15 @@ from .learning_views import (
     SubmissionCreateView, SubmissionFeedbackView, SubmissionFileView,
     TaskCreateView, TaskDetailView, WorkspaceDetailView, WorkspaceListView,
 )
+from .learning_plan_views import LearningPlanView, SessionPlanApproveView
 from .portfolio_views import (
     PortfolioFileView, PortfolioHistoryView, PortfolioListCreateView, PortfolioReviewView, PortfolioSearchView,
-    UnitCompletionView,
+    PortfolioClassSummaryView, UnitCompletionView,
 )
 from .unit_assessment_views import (
     AssessmentEvidenceLinkView, PracticalObservationView,
     UnitAssessmentMarkApprovalView, UnitAssessmentMarkView,
-    UnitAssessmentModerationView, UnitAssessmentsView, POEClassSummaryView,
+    UnitAssessmentModerationView, UnitAssessmentsView,
 )
 
 urlpatterns = [
@@ -24,8 +25,10 @@ urlpatterns = [
     path('submissions/<int:pk>/file/', SubmissionFileView.as_view(), name='learning-submission-file'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/portfolio/', PortfolioListCreateView.as_view(), name='portfolio-list'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/completion/', UnitCompletionView.as_view(), name='unit-completion'),
+    path('workspaces/<int:schedule_id>/<int:unit_id>/learning-plan/', LearningPlanView.as_view(), name='learning-plan'),
+    path('workspaces/<int:schedule_id>/<int:unit_id>/session-plans/<int:pk>/approve/', SessionPlanApproveView.as_view(), name='session-plan-approve'),
+    path('workspaces/<int:schedule_id>/<int:unit_id>/portfolio-summary/', PortfolioClassSummaryView.as_view(), name='portfolio-class-summary'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/assessments/', UnitAssessmentsView.as_view(), name='unit-assessments'),
-    path('workspaces/<int:schedule_id>/<int:unit_id>/poe-summary/', POEClassSummaryView.as_view(), name='poe-class-summary'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/assessments/<int:assessment_id>/marks/', UnitAssessmentMarkView.as_view(), name='unit-assessment-mark'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/assessments/<int:assessment_id>/moderation/', UnitAssessmentModerationView.as_view(), name='unit-assessment-moderation'),
     path('workspaces/<int:schedule_id>/<int:unit_id>/assessments/<int:assessment_id>/marks/<int:mark_id>/approval/', UnitAssessmentMarkApprovalView.as_view(), name='unit-assessment-mark-approval'),

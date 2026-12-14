@@ -18,6 +18,7 @@ from programmes.hod_views import hod_department
 from .access import student_profile
 from .learning_views import workspace
 from .models import PortfolioEntry, PortfolioFile, PortfolioReview, UnitCompletionEvent
+from employment.models import StudentModuleDeclaration
 
 MAX_FILES = 10
 MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -94,6 +95,75 @@ class PortfolioSearchView(APIView):
         response = Response([entry_data(entry) for entry in entries])
         response['Cache-Control'] = 'private, no-store'
         return response
+
+
+class PortfolioClassSummaryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, schedule_id, unit_id):
+        if request.user.role_name not in ('TRAINER', 'HOD'):
+            raise PermissionDenied('Portfolio summaries are restricted to teaching staff.')
+        schedule, unit = workspace(request.user, schedule_id, unit_id)
+        students = (
+            StudentModuleDeclaration.objects
+            .filter(schedule=schedule, declared_units=unit, student__status='ACTIVE', student__user__is_active=True)
+            .select_related('student__user')
+            .distinct()
+        )
+        assessments = list(unit.unit_assessments.filter(schedule=schedule).values_list('pk', flat=True))
+        summary = {'total': 0, 'fully_uploaded': 0, 'partially_uploaded': 0, 'missing': 0}
+        attention = []
+
+        for declaration in students:
+            student = declaration.student
+            summary['total'] += 1
+            entries = PortfolioEntry.objects.filter(
+                student=student,
+                schedule=schedule,
+                unit=unit,
+            ).prefetch_related('files')
+            entries_with_files = [entry for entry in entries if entry.files.exists()]
+
+            if assessments:
+                covered = {
+                    entry.assessment_id
+                    for entry in entries_with_files
+                    if entry.assessment_id in assessments
+                }
+                if covered and len(covered) == len(set(assessments)):
+                    status_name = 'fully_uploaded'
+                elif entries_with_files or entries.exists():
+                    status_name = 'partially_uploaded'
+                else:
+                    status_name = 'missing'
+            elif entries_with_files:
+                status_name = 'fully_uploaded'
+            elif entries.exists():
+                status_name = 'partially_uploaded'
+            else:
+                status_name = 'missing'
+
+            summary[status_name] += 1
+            if status_name != 'fully_uploaded':
+                attention.append({
+                    'student_id': student.pk,
+                    'admission_number': student.admission_number,
+                    'full_name': student.user.get_full_name(),
+                    'status': status_name,
+                })
+
+        total = summary['total']
+        for key in ('fully_uploaded', 'partially_uploaded', 'missing'):
+            summary[f'{key}_percent'] = round((summary[key] * 100.0 / total), 1) if total else 0.0
+
+        return Response({
+            'schedule_id': schedule.pk,
+            'unit_id': unit.pk,
+            'unit_code': unit.unit_code,
+            'unit_name': unit.unit_name,
+            'summary': summary,
+            'needs_attention': attention,
+        })
 
 
 class UnitCompletionView(APIView):

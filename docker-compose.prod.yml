@@ -59,10 +59,10 @@ services:
       db:
         condition: service_healthy
 
-  session-plan-notifications:
+  session-plan-worker:
     build: ./backend
     restart: unless-stopped
-    command: python manage.py send_session_plan_notifications --continuous --interval 60
+    command: python manage.py send_session_plans --continuous
     env_file:
       - .env.production
     environment:
@@ -73,6 +73,8 @@ services:
       DB_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env.production}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
       DJANGO_SETTINGS_MODULE: core.settings
+    volumes:
+      - media_files:/app/media
     depends_on:
       db:
         condition: service_healthy

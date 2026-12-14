@@ -12,9 +12,6 @@ from employment.timetable import (
     MyWeeklyTimetableView,
     TrainerAliasDetailView,
     TrainerAliasView,
-    LearningPlanView,
-    SessionPlanView,
-    PublishSessionPlanView,
 )
 from .registrar_views import RegistrarIntakeScheduleView
 
@@ -41,8 +38,5 @@ urlpatterns = [
     path('timetable/lesson-context/', MyLessonContextView.as_view(), name='trainer-lesson-context'),
     path('timetable/trainer-aliases/', TrainerAliasView.as_view(), name='trainer-alias-list-import'),
     path('timetable/trainer-aliases/<int:pk>/', TrainerAliasDetailView.as_view(), name='trainer-alias-detail'),
-    path('learning-plans/', LearningPlanView.as_view(), name='learning-plan-list-create'),
-    path('session-plans/', SessionPlanView.as_view(), name='session-plan-list-create'),
-    path('session-plans/<int:pk>/publish/', PublishSessionPlanView.as_view(), name='session-plan-publish'),
     path('', include(router.urls)),
 ]

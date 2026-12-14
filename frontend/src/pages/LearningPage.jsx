@@ -150,60 +150,6 @@ export default function LearningPage() {
     finally { setBusy(false); }
   };
 
-  const uploadLearningPlan = async event => {
-    event.preventDefault();
-    if (!planFile || !planTitle.trim()) {
-      setError('Title and learning-plan PDF are required.');
-      return;
-    }
-    const [scheduleId, unitId] = selection.split('/');
-    const data = new FormData();
-    data.append('schedule', scheduleId);
-    data.append('unit', unitId);
-    data.append('title', planTitle.trim());
-    data.append('file', planFile);
-    setBusy(true); setError(''); setMessage('');
-    try {
-      const response = await api.post('/programmes/learning-plans/', data, { headers: { 'Content-Type': 'multipart/form-data' } });
-      setPlanTitle(''); setPlanFile(null);
-      setLearningPlans(previous => [response.data, ...previous]);
-      setMessage('Learning plan uploaded. Review the extracted objectives before generating a session plan.');
-    } catch (error) { setError(errorText(error)); }
-    finally { setBusy(false); }
-  };
-
-  const createSessionPlan = async learningPlan => {
-    const [scheduleId, unitId] = selection.split('/');
-    const lessonDate = window.prompt('Session date (YYYY-MM-DD)');
-    const startTime = window.prompt('Start time (HH:MM)', '08:00');
-    const endTime = window.prompt('End time (HH:MM)', '10:00');
-    if (!lessonDate || !startTime || !endTime) return;
-    setBusy(true); setError(''); setMessage('');
-    try {
-      const response = await api.post('/programmes/session-plans/', {
-        learning_plan: learningPlan.id,
-        planned_date: lessonDate,
-        starts_at: startTime,
-        ends_at: endTime,
-        title: learningPlan.title,
-        objectives: learningPlan.objectives,
-      });
-      setSessionPlans(previous => [response.data, ...previous]);
-      setMessage('Draft session plan generated. Review and publish it before notification.');
-    } catch (error) { setError(errorText(error)); }
-    finally { setBusy(false); }
-  };
-
-  const publishSessionPlan = async plan => {
-    setBusy(true); setError(''); setMessage('');
-    try {
-      const response = await api.post(`/programmes/session-plans/${plan.id}/publish/`);
-      setSessionPlans(previous => previous.map(item => item.id === plan.id ? { ...item, status: 'PUBLISHED' } : item));
-      setMessage(`${response.data.message} ${response.data.student_notifications} students notified.`);
-    } catch (error) { setError(errorText(error)); }
-    finally { setBusy(false); }
-  };
-
   return <DashboardLayout navItems={nav} title="Learning" subtitle="Materials, practical tasks and feedback for your class" lightContent>
     <section style={card}>
       <label htmlFor="learning-workspace"><strong>Class, module and unit</strong></label>
@@ -242,38 +188,6 @@ export default function LearningPage() {
         </ul>}
         {!isStudent && <p>Manage study materials in the Resources section.</p>}
       </section>
-
-      {!isStudent && (
-        <section style={card}>
-          <h3>Unit learning plan and session plans</h3>
-          <p>Upload a unit learning plan as PDF. SmartTVET will extract a reviewable objective draft; it does not publish AI-generated plans without trainer approval.</p>
-          <form onSubmit={uploadLearningPlan}>
-            <label>Learning plan title<input required maxLength={200} style={field} value={planTitle} onChange={event => setPlanTitle(event.target.value)} placeholder="Module 1 learning plan" /></label>
-            <label>PDF file<input required type="file" accept=".pdf,application/pdf" style={field} onChange={event => setPlanFile(event.target.files[0] || null)} /></label>
-            <button type="submit" style={button} disabled={busy}>Upload learning plan</button>
-          </form>
-          {learningPlans.length > 0 && <div style={{ marginTop: 12 }}>
-            <h4>Uploaded learning plans</h4>
-            {learningPlans.map(plan => (
-              <article key={plan.id} style={{ borderTop: '1px solid #c8dcec', padding: '10px 0' }}>
-                <strong>{plan.title}</strong> · {plan.reviewed ? 'Objectives reviewed' : 'Review objectives'}
-                {plan.objectives?.length > 0 && <ul>{plan.objectives.map((objective, index) => <li key={index}>{objective}</li>)}</ul>}
-                <button type="button" style={button} disabled={busy} onClick={() => createSessionPlan(plan)}>Generate draft session plan</button>
-              </article>
-            ))}
-          </div>}
-          {sessionPlans.length > 0 && <div style={{ marginTop: 12 }}>
-            <h4>Session plans</h4>
-            {sessionPlans.map(plan => (
-              <article key={plan.id} style={{ borderTop: '1px solid #c8dcec', padding: '10px 0' }}>
-                <strong>{plan.title}</strong> · {plan.planned_date} · {plan.starts_at}–{plan.ends_at} · {plan.status}
-                {plan.objectives?.length > 0 && <ul>{plan.objectives.map((objective, index) => <li key={index}>{objective}</li>)}</ul>}
-                {plan.status !== 'PUBLISHED' && <button type="button" style={button} disabled={busy} onClick={() => publishSessionPlan(plan)}>Publish to class</button>}
-              </article>
-            ))}
-          </div>}
-        </section>
-      )}
 
       <section style={card}>
         <UnitAssessments key={selection} selection={selection} isStudent={isStudent} portfolioVersion={historyVersion}
