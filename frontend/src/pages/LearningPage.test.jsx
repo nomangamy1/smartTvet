@@ -41,6 +41,7 @@ test('student opens assigned work and submits a written response', async () => {
       ...selection, resources: [{ id: 7, title: 'Guide', file_url: '/resources/7/file/', file_name: 'guide.pdf' }],
       tasks: [{ ...item, status: submitted ? 'submitted' : 'not_submitted' }],
     } });
+    if (path === '/learning/workspaces/1/2/learning-plan/') return Promise.resolve({ data: { learning_plan: null, session_plans: [] } });
     if (path === '/learning/tasks/3/') return Promise.resolve({ data: {
       ...item, submissions: submitted ? [{ id: 8, attempt: 1, text: 'My crop plan', submitted_at: '2027-01-01T10:00:00Z', feedback: [] }] : [],
     } });
@@ -65,6 +66,11 @@ test('trainer can publish a linked task and give feedback', async () => {
   api.get.mockImplementation(path => {
     if (path === '/learning/workspaces/') return Promise.resolve({ data: [selection] });
     if (path === '/learning/workspaces/1/2/') return Promise.resolve({ data: { ...selection, resources: [], tasks: [item] } });
+    if (path === '/learning/workspaces/1/2/learning-plan/') return Promise.resolve({ data: { learning_plan: null, session_plans: [] } });
+    if (path === '/learning/workspaces/1/2/portfolio-summary/') return Promise.resolve({ data: {
+      summary: { total: 0, fully_uploaded: 0, partially_uploaded: 0, missing: 0, fully_uploaded_percent: 0, partially_uploaded_percent: 0, missing_percent: 0 },
+      needs_attention: [],
+    } });
     if (path === '/learning/tasks/4/') return Promise.resolve({ data: {
       ...item, id: 4, title: 'Crop project', submissions: [{ id: 8, attempt: 1, student_name: 'Learner', admission_number: 'AGR1', submitted_at: '2027-01-01T10:00:00Z', feedback: [] }],
     } });
@@ -73,17 +79,19 @@ test('trainer can publish a linked task and give feedback', async () => {
   api.post.mockImplementation(path => Promise.resolve({ data: path === '/learning/tasks/' ? { id: 4 } : {} }));
   await act(async () => { root.render(<LearningPage />); });
   await act(async () => { Simulate.change(container.querySelector('select'), { target: { value: '1/2' } }); });
-  const title = container.querySelector('input[maxlength="200"]');
-  const instructions = container.querySelector('textarea');
+  const publishForm = [...container.querySelectorAll('form')].find(form => form.textContent.includes('Publish a task'));
+  const title = publishForm.querySelector('input[maxlength="200"]');
+  const instructions = publishForm.querySelector('textarea');
   await act(async () => { Simulate.change(title, { target: { value: 'Crop project' } }); });
   await act(async () => { Simulate.change(instructions, { target: { value: 'Build your plan' } }); });
-  await act(async () => { Simulate.change(container.querySelectorAll('select')[1], { target: { value: '3' } }); });
-  await act(async () => { Simulate.submit(container.querySelector('form')); });
+  await act(async () => { Simulate.change(publishForm.querySelector('select'), { target: { value: '3' } }); });
+  await act(async () => { Simulate.submit(publishForm); });
   expect(api.post).toHaveBeenCalledWith('/learning/tasks/', expect.objectContaining({ title: 'Crop project', previous_task: '3' }));
   expect(container.textContent).toContain('Learner');
-  const feedback = container.querySelectorAll('textarea')[1];
+  const feedbackForm = [...container.querySelectorAll('form')].find(form => form.textContent.includes('Send feedback'));
+  const feedback = feedbackForm.querySelector('textarea');
   await act(async () => { Simulate.change(feedback, { target: { value: 'Good start' } }); });
-  await act(async () => { Simulate.submit(container.querySelectorAll('form')[1]); });
+  await act(async () => { Simulate.submit(feedbackForm); });
   expect(api.post).toHaveBeenCalledWith('/learning/submissions/8/feedback/', { text: 'Good start' });
 });
 
@@ -91,6 +99,7 @@ test('clearing the unit hides the previous workspace and task', async () => {
   api.get.mockImplementation(path => {
     if (path === '/learning/workspaces/') return Promise.resolve({ data: [selection] });
     if (path === '/learning/workspaces/1/2/') return Promise.resolve({ data: { ...selection, resources: [], tasks: [item] } });
+    if (path === '/learning/workspaces/1/2/learning-plan/') return Promise.resolve({ data: { learning_plan: null, session_plans: [] } });
     if (path === '/learning/tasks/3/') return Promise.resolve({ data: { ...item, submissions: [] } });
     throw new Error(path);
   });

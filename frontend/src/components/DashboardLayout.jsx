@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import NotificationBell from './NotificationBell';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const accent = { primary: '#fff', bg: '#2c6795', border: '#8eb8d8' };
@@ -8,6 +8,7 @@ const accent = { primary: '#fff', bg: '#2c6795', border: '#8eb8d8' };
 export default function DashboardLayout({ children, navItems, title, subtitle, lightContent = false }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
 
   const handleLogout = async () => {
@@ -16,7 +17,7 @@ export default function DashboardLayout({ children, navItems, title, subtitle, l
   };
 
   return (
-    <div style={styles.root}>
+    <div className="smarttvet-root" style={styles.root}>
       {/* Sidebar */}
       <div style={{ ...styles.sidebar, width: collapsed ? 72 : 240 }}>
         <div style={styles.sidebarTop}>
@@ -45,21 +46,28 @@ export default function DashboardLayout({ children, navItems, title, subtitle, l
         </div>
 
         <nav style={styles.nav}>
-          {(navItems || []).map((item) => (
-            <button
-              key={item.path}
-              onClick={() => navigate(item.path)}
-              style={{
-                ...styles.navItem,
-                background: window.location.pathname === item.path ? accent.bg : 'none',
-                borderLeft: window.location.pathname === item.path ? `3px solid ${accent.primary}` : '3px solid transparent',
-              }}
-              title={collapsed ? item.label : ''}
-            >
-              <span style={styles.navIcon}>{item.icon}</span>
-              {!collapsed && <span style={styles.navLabel}>{item.label}</span>}
-            </button>
-          ))}
+          {(navItems || []).map((item) => {
+            const prefix = item.activePrefix || item.path;
+            const active = item.path === '/dashboard'
+              ? location.pathname === item.path
+              : location.pathname === item.path || location.pathname.startsWith(`${prefix}/`);
+            return (
+              <button
+                key={item.path}
+                onClick={() => navigate(item.path)}
+                style={{
+                  ...styles.navItem,
+                  ...(active ? styles.navItemActive : {}),
+                }}
+                title={collapsed ? item.label : ''}
+                aria-current={active ? 'page' : undefined}
+              >
+                <span style={{ ...styles.navIcon, ...(active ? styles.navIconActive : {}) }}>{item.icon}</span>
+                {!collapsed && <span style={styles.navLabel}>{item.label}</span>}
+                {!collapsed && active && <span style={styles.activeMarker} />}
+              </button>
+            );
+          })}
         </nav>
 
         <div style={styles.sidebarBottom}>
@@ -111,7 +119,16 @@ export default function DashboardLayout({ children, navItems, title, subtitle, l
 
       <style>{`
         @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
-        button:hover { filter: brightness(0.95); }
+        [aria-current="page"] + * { }
+        button { font-family: inherit; }
+        .smarttvet-root nav button:hover {
+          background: rgba(126, 178, 217, 0.16);
+          border-color: rgba(158, 201, 235, 0.22);
+          transform: translateX(2px);
+        }
+        @media (max-width: 820px) {
+          .smarttvet-root { overflow: auto; }
+        }
       `}</style>
     </div>
   );
@@ -154,13 +171,27 @@ const styles = {
     flex: 1, padding: '16px 0', display: 'flex', flexDirection: 'column', gap: 2, overflowY: 'auto',
   },
   navItem: {
-    display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px',
-    border: 'none', cursor: 'pointer', color: '#e4f0fa', fontSize: '0.85rem',
-    fontFamily: 'system-ui, sans-serif', transition: 'all 0.15s',
-    textAlign: 'left', width: '100%',
+    position: 'relative', display: 'flex', alignItems: 'center', gap: 12,
+    margin: '2px 10px', padding: '11px 12px', border: '1px solid transparent',
+    borderRadius: 9, cursor: 'pointer', color: '#cfe2f2', fontSize: '0.84rem',
+    fontFamily: 'system-ui, sans-serif', transition: 'background 0.18s ease, color 0.18s ease, transform 0.18s ease',
+    textAlign: 'left', width: 'calc(100% - 20px)', background: 'transparent',
   },
-  navIcon: { fontSize: '1.1rem', flexShrink: 0, width: 20, textAlign: 'center' },
+  navItemActive: {
+    background: 'linear-gradient(135deg, rgba(78, 150, 205, 0.38), rgba(38, 102, 158, 0.52))',
+    border: '1px solid rgba(158, 201, 235, 0.36)',
+    color: '#fff', boxShadow: '0 8px 20px rgba(4, 24, 42, 0.18)',
+  },
+  navIcon: {
+    fontSize: '1rem', flexShrink: 0, width: 28, height: 28, lineHeight: '28px',
+    textAlign: 'center', borderRadius: 7, background: 'rgba(255, 255, 255, 0.05)',
+  },
+  navIconActive: { background: 'rgba(255, 255, 255, 0.13)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.12)' },
   navLabel: { whiteSpace: 'nowrap', overflow: 'hidden' },
+  activeMarker: {
+    marginLeft: 'auto', width: 6, height: 6, borderRadius: '50%',
+    background: '#63d8b2', boxShadow: '0 0 10px rgba(99, 216, 178, 0.85)',
+  },
   sidebarBottom: {
     padding: 16, borderTop: '1px solid #37698f',
     display: 'flex', flexDirection: 'column', gap: 12,

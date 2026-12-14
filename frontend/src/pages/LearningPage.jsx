@@ -44,6 +44,8 @@ export default function LearningPage() {
   const [historyVersion, setHistoryVersion] = useState(0);
   const [learningPlans, setLearningPlans] = useState([]);
   const [sessionPlans, setSessionPlans] = useState([]);
+  const [learningPlanData, setLearningPlanData] = useState(null);
+  const [portfolioSummary, setPortfolioSummary] = useState(null);
   const [planFile, setPlanFile] = useState(null);
   const [planTitle, setPlanTitle] = useState('');
 
@@ -66,23 +68,28 @@ export default function LearningPage() {
 
   useEffect(() => {
     setWorkspace(null); setSelectedTask(null); setTask(null); setError(''); setMessage(''); setForm(emptyForm);
+    setLearningPlanData(null); setLearningPlans([]); setSessionPlans([]); setPortfolioSummary(null);
+    setPlanFile(null); setPlanTitle('');
     if (!selection) return;
     let active = true;
     api.get(`/learning/workspaces/${selection}/`).then(response => {
       if (active) setWorkspace(response.data);
     }).catch(error => { if (active) setError(errorText(error)); });
-    if (!isStudent) {
-      const [scheduleId, unitId] = selection.split('/');
-      Promise.all([
-        api.get('/programmes/learning-plans/', { params: { schedule: scheduleId, unit: unitId } }),
-        api.get('/programmes/session-plans/', { params: { schedule: scheduleId, unit: unitId } }),
-      ]).then(([plansResponse, sessionsResponse]) => {
+    const [scheduleId, unitId] = selection.split('/');
+    const planPromise = api.get(`/learning/workspaces/${scheduleId}/${unitId}/learning-plan/`);
+    const summaryPromise = !isStudent
+      ? api.get(`/learning/workspaces/${scheduleId}/${unitId}/portfolio-summary/`)
+      : Promise.resolve(null);
+    Promise.all([planPromise, summaryPromise]).then(([plansResponse, summaryResponse]) => {
         if (active) {
-          setLearningPlans(Array.isArray(plansResponse.data) ? plansResponse.data : []);
-          setSessionPlans(Array.isArray(sessionsResponse.data) ? sessionsResponse.data : []);
+          setLearningPlanData(plansResponse.data);
+          setLearningPlans(plansResponse.data?.learning_plan ? [plansResponse.data.learning_plan] : []);
+          setSessionPlans(plansResponse.data?.session_plans || []);
+          if (summaryResponse) setPortfolioSummary(summaryResponse.data);
         }
-      }).catch(() => {});
-    }
+      }).catch(error => {
+        if (active) setError(errorText(error));
+      });
     return () => { active = false; };
   }, [selection, isStudent]);
 
@@ -150,6 +157,44 @@ export default function LearningPage() {
     finally { setBusy(false); }
   };
 
+  const uploadLearningPlan = async event => {
+    event.preventDefault();
+    if (!planFile) {
+      setError('Select a PDF learning plan.');
+      return;
+    }
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const data = new FormData();
+      data.append('title', planTitle);
+      data.append('file', planFile);
+      await api.post(`/learning/workspaces/${selection}/learning-plan/`, data, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const [scheduleId, unitId] = selection.split('/');
+      const response = await api.get(`/learning/workspaces/${scheduleId}/${unitId}/learning-plan/`);
+      setLearningPlanData(response.data);
+      setLearningPlans(response.data?.learning_plan ? [response.data.learning_plan] : []);
+      setSessionPlans(response.data?.session_plans || []);
+      setPlanFile(null); setPlanTitle('');
+      setMessage('Learning plan uploaded. Session plans were generated and are ready for review.');
+    } catch (error) { setError(errorText(error)); }
+    finally { setBusy(false); }
+  };
+
+  const approveSessionPlan = async planId => {
+    setBusy(true); setError(''); setMessage('');
+    try {
+      await api.post(`/learning/workspaces/${selection}/session-plans/${planId}/approve/`);
+      const [scheduleId, unitId] = selection.split('/');
+      const response = await api.get(`/learning/workspaces/${scheduleId}/${unitId}/learning-plan/`);
+      setLearningPlanData(response.data);
+      setSessionPlans(response.data?.session_plans || []);
+      setMessage('Session plan approved. It can now be shared one hour before class.');
+    } catch (error) { setError(errorText(error)); }
+    finally { setBusy(false); }
+  };
+
   return <DashboardLayout navItems={nav} title="Learning" subtitle="Materials, practical tasks and feedback for your class" lightContent>
     <section style={card}>
       <label htmlFor="learning-workspace"><strong>Class, module and unit</strong></label>
@@ -188,6 +233,20 @@ export default function LearningPage() {
         </ul>}
         {!isStudent && <p>Manage study materials in the Resources section.</p>}
       </section>
+
+      {!isStudent && portfolioSummary && <PoeClassSummary summary={portfolioSummary} />}
+      <SessionPlanning
+        isStudent={isStudent}
+        learningPlanData={learningPlanData}
+        sessionPlans={sessionPlans}
+        planTitle={planTitle}
+        setPlanTitle={setPlanTitle}
+        planFile={planFile}
+        setPlanFile={setPlanFile}
+        busy={busy}
+        uploadLearningPlan={uploadLearningPlan}
+        approveSessionPlan={approveSessionPlan}
+      />
 
       <section style={card}>
         <UnitAssessments key={selection} selection={selection} isStudent={isStudent} portfolioVersion={historyVersion}
@@ -242,6 +301,71 @@ export default function LearningPage() {
       </section>}
     </>}
   </DashboardLayout>;
+}
+
+function PoeClassSummary({ summary }) {
+  const items = [
+    ['Fully uploaded', summary.summary.fully_uploaded, summary.summary.fully_uploaded_percent, '#15803d'],
+    ['Partially uploaded', summary.summary.partially_uploaded, summary.summary.partially_uploaded_percent, '#b45309'],
+    ['Missing uploads', summary.summary.missing, summary.summary.missing_percent, '#b91c1c'],
+  ];
+  return <section style={{ ...card, background: '#f8fbfe' }}>
+    <h3>POE / CAT class progress</h3>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 12, marginBottom: 16 }}>
+      {items.map(([label, count, percent, color]) => <article key={label} style={{ border: '1px solid #d6e5f1', borderRadius: 10, padding: 14, background: '#fff' }}>
+        <small style={{ color: '#5b7185', fontWeight: 700 }}>{label}</small>
+        <div style={{ fontSize: '1.55rem', fontWeight: 800, color }}>{count}</div>
+        <div style={{ color: '#52677a', fontSize: '0.78rem' }}>{percent}% of {summary.summary.total} students</div>
+      </article>)}
+    </div>
+    {summary.needs_attention.length === 0
+      ? <p style={{ color: '#15803d', fontWeight: 700 }}>All enrolled students have complete portfolio evidence.</p>
+      : <details>
+        <summary>Students needing attention ({summary.needs_attention.length})</summary>
+        <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+          {summary.needs_attention.map(student => <div key={student.student_id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', borderRadius: 8, background: '#edf4fa' }}>
+            <span>{student.full_name} · {student.admission_number}</span>
+            <strong style={{ textTransform: 'capitalize' }}>{student.status.replaceAll('_', ' ')}</strong>
+          </div>)}
+        </div>
+      </details>}
+  </section>;
+}
+
+function SessionPlanning({ isStudent, learningPlanData, sessionPlans, planTitle, setPlanTitle, planFile, setPlanFile, busy, uploadLearningPlan, approveSessionPlan }) {
+  const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  return <section style={{ ...card, background: '#f8fbfe' }}>
+    <h3>Session planning</h3>
+    {!isStudent && <form onSubmit={uploadLearningPlan}>
+      <h4>Upload unit learning plan</h4>
+      <p>Upload an approved PDF. SmartTVET extracts session objectives locally and never sends the document to an external AI provider.</p>
+      <label>Plan title<input required maxLength={200} style={field} value={planTitle} onChange={event => setPlanTitle(event.target.value)} /></label>
+      <label>PDF learning plan<input key={planFile?.name || 'empty'} type="file" accept=".pdf,application/pdf" style={field} onChange={event => setPlanFile(event.target.files[0] || null)} /></label>
+      <button type="submit" style={button} disabled={busy}>Upload and generate drafts</button>
+    </form>}
+
+    {learningPlanData?.learning_plan && <article style={{ marginTop: 16, borderTop: '1px solid #d6e5f1', paddingTop: 12 }}>
+      <h4>{learningPlanData.learning_plan.title}</h4>
+      <p><strong>{learningPlanData.learning_plan.file_name}</strong></p>
+      {learningPlanData.learning_plan.objectives?.length > 0 && <ul>
+        {learningPlanData.learning_plan.objectives.map((objective, index) => <li key={index}>{objective}</li>)}
+      </ul>}
+    </article>}
+
+    {sessionPlans.length === 0 && <p>No generated session plans yet.</p>}
+    {sessionPlans.map(plan => {
+      if (isStudent && plan.status !== 'APPROVED' && plan.status !== 'SENT') return null;
+      return <article key={plan.id} style={{ marginTop: 12, border: '1px solid #d6e5f1', borderRadius: 10, padding: 14, background: '#fff' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <h4 style={{ margin: 0 }}>{plan.title}</h4>
+          <strong>{plan.status}</strong>
+        </div>
+        <p>{dayNames[plan.weekday]} · {plan.starts_at}–{plan.ends_at} · {plan.venue}</p>
+        {plan.objectives?.length > 0 && <ul>{plan.objectives.map((objective, index) => <li key={index}>{objective}</li>)}</ul>}
+        {!isStudent && plan.status === 'DRAFT' && <button type="button" style={button} disabled={busy} onClick={() => approveSessionPlan(plan.id)}>Approve for delivery</button>}
+      </article>;
+    })}
+  </section>;
 }
 
 function Submission({ submission, isStudent, busy, onFeedback }) {

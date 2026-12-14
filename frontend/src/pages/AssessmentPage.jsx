@@ -685,9 +685,13 @@ function CertificateManager() {
 // HOD VIEW — analytics only
 // ─────────────────────────────────────────────────────────────
 function HODView() {
+  const { user } = useAuth();
+  const role = user?.role;
+  const home = role === 'HOD' ? '/dashboard/hod' : '/dashboard/trainer';
+  const assessmentPath = home;
   const navItems = [
-    { icon:'⬡', label:'Dashboard',  path:'/dashboard/trainer' },
-    { icon:'🎓', label:'Assessment', path:'/dashboard/trainer/assessment' },
+    { icon:'⬡', label:'Dashboard',  path:home },
+    { icon:'🎓', label:'Assessment', path:assessmentPath },
   ];
   return (
     <DashboardLayout navItems={navItems} title="Assessment Analytics" subtitle="Department Results">

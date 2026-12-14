@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from '../api';
+import ProtectedFile from './ProtectedFile';
+import { useAuth } from '../context/AuthContext';
 
 const field = { display: 'block', boxSizing: 'border-box', width: '100%', padding: 9, margin: '6px 0 12px', border: '1px solid #8eacc3', borderRadius: 6, color: '#17324d', background: '#fff' };
 const button = { background: '#175b96', color: '#fff', border: 0, borderRadius: 6, padding: '9px 14px', cursor: 'pointer' };
@@ -12,6 +14,8 @@ function errorText(error) {
 }
 
 export default function UnitAssessments({ selection, isStudent, portfolioVersion, onLinked }) {
+  const { user } = useAuth();
+  const role = user?.role;
   const url = `/learning/workspaces/${selection}/`;
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -22,6 +26,7 @@ export default function UnitAssessments({ selection, isStudent, portfolioVersion
   const [maximum, setMaximum] = useState('');
   const [selectedCriteria, setSelectedCriteria] = useState([]);
   const [isPractical, setIsPractical] = useState(false);
+  const [assessmentKind, setAssessmentKind] = useState('CAT1');
 
   useEffect(() => {
     let active = true;
@@ -52,8 +57,9 @@ export default function UnitAssessments({ selection, isStudent, portfolioVersion
     if (await perform('assessments/', {
       title, assessment_date: date, max_score: maximum,
       criteria: selectedCriteria.map(Number), is_practical: isPractical,
+      assessment_kind: assessmentKind,
     }, 'Assessment created.')) {
-      setTitle(''); setDate(''); setMaximum(''); setSelectedCriteria([]); setIsPractical(false);
+      setTitle(''); setDate(''); setMaximum(''); setSelectedCriteria([]); setIsPractical(false); setAssessmentKind('CAT1');
     }
   };
 
@@ -66,6 +72,16 @@ export default function UnitAssessments({ selection, isStudent, portfolioVersion
       <h4>Create a class assessment</h4>
       {!(data?.criteria || []).length ? <p role="status">No curriculum criteria are configured for this unit. Ask an administrator to add the official unit criteria before creating assessments.</p> : <>
       <label>Assessment title<input style={field} required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} /></label>
+      <label>Assessment type
+        <select style={field} value={assessmentKind} onChange={event => setAssessmentKind(event.target.value)}>
+          <option value="CAT1">CAT 1</option>
+          <option value="CAT2">CAT 2</option>
+          <option value="INTERNAL1">Internal exam 1</option>
+          <option value="INTERNAL2">Internal exam 2</option>
+          <option value="PRACTICAL">Practical assessment</option>
+          <option value="OTHER">Other assessment</option>
+        </select>
+      </label>
       <label>Assessment date<input style={field} required type="date" value={date} onChange={event => setDate(event.target.value)} /></label>
       <label>Maximum points<input style={field} required type="number" min="0.01" max="99999.99" step="0.01" value={maximum} onChange={event => setMaximum(event.target.value)} /></label>
       <label><input type="checkbox" checked={isPractical} onChange={event => setIsPractical(event.target.checked)} /> Practical assessment</label>
@@ -83,6 +99,19 @@ export default function UnitAssessments({ selection, isStudent, portfolioVersion
     </form>}
     {!data ? !error && <p>Loading assessments…</p> : <>
       {data.assessments.length === 0 && <p>No class assessments have been created yet.</p>}
+      {!isStudent && data.assessments.map(assessment => (
+        <ClassMarkGrid
+          key={`grid-${assessment.id}`}
+          assessment={assessment}
+          students={data.students}
+          busy={busy}
+          onSave={async rows => perform(
+            `assessments/${assessment.id}/marks/bulk/`,
+            { rows },
+            'Class marks saved and sent for HOD approval.',
+          )}
+        />
+      ))}
       {data.criteria?.length > 0 && <section>
         <h4>Curriculum coverage map</h4>
         <p>Assessment mappings show planned coverage; they do not prove criteria were assessed or achieved.</p>
@@ -100,19 +129,20 @@ export default function UnitAssessments({ selection, isStudent, portfolioVersion
           const record = student.records.find(item => item.assessment === assessment.id);
           return <div key={assessment.id}>
             <h4>{assessment.title} · {assessment.assessment_date}</h4>
+            <p>{assessment.assessment_kind?.replace('INTERNAL', 'INTERNAL EXAM ') || 'Assessment'} type</p>
             <p>{assessment.is_practical ? 'Practical assessment' : 'Assessment'}{assessment.criteria?.length > 0
               ? ` · Criteria: ${assessment.criteria.map(item => item.code).join(', ')}` : ''}</p>
             {!isStudent && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
               <strong>Moderation: {assessment.moderation_status || 'DRAFT'}</strong>
-              <button type="button" style={button} disabled={busy || assessment.moderation_status !== 'DRAFT'} onClick={() => perform(
+              {(role === 'TRAINER' || role === 'HOD') && <button type="button" style={button} disabled={busy || assessment.moderation_status !== 'DRAFT'} onClick={() => perform(
                 `assessments/${assessment.id}/moderation/`, { action: 'SUBMIT' }, 'Assessment submitted for moderation.',
-              )}>Submit for moderation</button>
-              <button type="button" style={button} disabled={busy || assessment.moderation_status !== 'SUBMITTED'} onClick={() => perform(
+              )}>Submit for moderation</button>}
+              {role === 'HOD' && <button type="button" style={button} disabled={busy || assessment.moderation_status !== 'SUBMITTED'} onClick={() => perform(
                 `assessments/${assessment.id}/moderation/`, { action: 'APPROVE' }, 'Assessment approved.',
-              )}>Approve</button>
-              <button type="button" style={button} disabled={busy || assessment.moderation_status !== 'SUBMITTED'} onClick={() => perform(
+              )}>Approve</button>}
+              {role === 'HOD' && <button type="button" style={button} disabled={busy || assessment.moderation_status !== 'SUBMITTED'} onClick={() => perform(
                 `assessments/${assessment.id}/moderation/`, { action: 'REVISION_REQUIRED', moderation_note: window.prompt('Moderation note') || '' }, 'Revision requested.',
-              )}>Request revision</button>
+              )}>Request revision</button>}
             </div>}
             {record.history.length ? <p>Latest mark: {record.history[0].score} / {assessment.max_score}
               {record.evidence.length === 0 && ' · No linked evidence'}</p> : <p>No mark recorded.</p>}
@@ -163,7 +193,7 @@ export default function UnitAssessments({ selection, isStudent, portfolioVersion
               {record.history.map((mark, index) => <li key={index}>
                 {mark.score} / {assessment.max_score} · {mark.author} · {new Date(mark.created_at).toLocaleString()}
                 {mark.reason && ` · ${mark.reason}`} · {mark.approval_status}
-                {!isStudent && mark.approval_status === 'PENDING_APPROVAL' && (
+                {role === 'HOD' && mark.approval_status === 'PENDING_APPROVAL' && (
                   <>
                     {' '}<button type="button" style={button} disabled={busy} onClick={() => perform(
                       `assessments/${assessment.id}/marks/${mark.id}/approval/`, { action: 'APPROVE' }, 'Mark approved.',
@@ -209,6 +239,92 @@ export default function UnitAssessments({ selection, isStudent, portfolioVersion
       </article>)}
     </>}
   </>;
+}
+
+function ClassMarkGrid({ assessment, students, busy, onSave }) {
+  const [values, setValues] = useState({});
+  const [reasons, setReasons] = useState({});
+
+  const setValue = (studentId, value) => setValues(current => ({ ...current, [studentId]: value }));
+  const setReason = (studentId, value) => setReasons(current => ({ ...current, [studentId]: value }));
+
+  const submit = async event => {
+    event.preventDefault();
+    const rows = students
+      .filter(student => values[student.id] !== undefined && String(values[student.id]).trim() !== '')
+      .map(student => ({
+        student: student.id,
+        score: values[student.id],
+        reason: reasons[student.id] || '',
+      }));
+    if (!rows.length) return;
+    if (await onSave(rows)) {
+      setValues({});
+      setReasons({});
+    }
+  };
+
+  return <section style={{ margin: '16px 0', border: '1px solid #c8dcec', borderRadius: 10, padding: 14, background: '#f8fbfe' }}>
+    <h4>Class register · {assessment.title}</h4>
+    <p>Enter CAT or internal-exam marks for the whole class. Existing marks require a correction reason.</p>
+    <form onSubmit={submit}>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
+          <thead>
+            <tr>
+              <th style={{ textAlign: 'left', padding: 8 }}>Student</th>
+              <th style={{ textAlign: 'left', padding: 8 }}>Evidence</th>
+              <th style={{ textAlign: 'left', padding: 8 }}>Score / {assessment.max_score}</th>
+              <th style={{ textAlign: 'left', padding: 8 }}>Correction reason</th>
+              <th style={{ textAlign: 'left', padding: 8 }}>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {students.map(student => {
+              const record = student.records.find(item => item.assessment === assessment.id);
+              const latest = record?.history?.[0];
+              const evidence = record?.evidence || [];
+              return <tr key={student.id} style={{ borderTop: '1px solid #d6e5f1' }}>
+                <td style={{ padding: 8 }}>{student.name}<br /><small>{student.admission_number}</small></td>
+                <td style={{ padding: 8 }}>
+                  {evidence.length ? evidence.map(item => (
+                    <div key={item.id}>
+                      {item.title}
+                      {(item.files || []).map(file => <span key={file.id}> · <ProtectedFile path={file.url} name={file.name} /></span>)}
+                    </div>
+                  )) : 'No evidence linked'}
+                </td>
+                <td style={{ padding: 8 }}>
+                  <input
+                    type="number"
+                    min="0"
+                    max={assessment.max_score}
+                    step="0.01"
+                    style={{ ...field, width: 120, margin: 0 }}
+                    placeholder={latest ? latest.score : 'Score'}
+                    value={values[student.id] ?? ''}
+                    onChange={event => setValue(student.id, event.target.value)}
+                  />
+                </td>
+                <td style={{ padding: 8 }}>
+                  <input
+                    type="text"
+                    maxLength={500}
+                    style={{ ...field, minWidth: 220, margin: 0 }}
+                    placeholder={latest ? 'Required for correction' : 'Optional'}
+                    value={reasons[student.id] ?? ''}
+                    onChange={event => setReason(student.id, event.target.value)}
+                  />
+                </td>
+                <td style={{ padding: 8 }}>{latest ? latest.approval_status : 'Not recorded'}</td>
+              </tr>;
+            })}
+          </tbody>
+        </table>
+      </div>
+      <button type="submit" style={{ ...button, marginTop: 12 }} disabled={busy || !students.length}>Save class marks</button>
+    </form>
+  </section>;
 }
 
 function MarkForm({ busy, correction, maximum, onSubmit }) {
