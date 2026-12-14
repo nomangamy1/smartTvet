@@ -31,9 +31,19 @@ export const AuthProvider = ({ children }) => {
 
     const login = async (email, password) => {
         const res = await api.post('/auth/login/', { email, password });
+        if (res.data.otp_required) return res.data;
         localStorage.setItem('access_token', res.data.access);
         localStorage.setItem('refresh_token', res.data.refresh);
         // Load full user profile after login
+        const profile = await api.get('/auth/me/');
+        setUser(profile.data);
+        return profile.data;
+    };
+
+    const verifyOtp = async (challenge, otp) => {
+        const res = await api.post('/auth/login/verify-otp/', { challenge, otp });
+        localStorage.setItem('access_token', res.data.access);
+        localStorage.setItem('refresh_token', res.data.refresh);
         const profile = await api.get('/auth/me/');
         setUser(profile.data);
         return profile.data;
@@ -62,7 +72,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     return (
-        <AuthContext.Provider value={{ user, setUser, loading, login, logout, register, loadUser }}>
+        <AuthContext.Provider value={{ user, setUser, loading, login, verifyOtp, logout, register, loadUser }}>
             {children}
         </AuthContext.Provider>
     );

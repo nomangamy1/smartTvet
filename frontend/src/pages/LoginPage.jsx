@@ -6,9 +6,11 @@ import { getRoleDashboardPath } from '../components/ProtectedRoute';
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpChallenge, setOtpChallenge] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const { login, verifyOtp } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -16,7 +18,23 @@ export default function LoginPage() {
     e.preventDefault();
     setError(''); setLoading(true);
     try {
-      const user = await login(email, password);
+      if (otpChallenge) {
+        const user = await verifyOtp(otpChallenge, otp);
+        navigate(
+          user.must_change_password
+            ? '/change-password'
+            : getRoleDashboardPath(user.role)
+        );
+        return;
+      }
+      const loginResult = await login(email, password);
+      if (loginResult?.otp_required) {
+        setOtpChallenge(loginResult.challenge);
+        setOtp('');
+        setError('');
+        return;
+      }
+      const user = loginResult;
       const attendanceCode = location.state?.attendanceCode;
       navigate(
         user.must_change_password
@@ -238,6 +256,7 @@ export default function LoginPage() {
           {error && <div className="error-box">{error}</div>}
 
           <form className="login-form" onSubmit={handleLogin}>
+            {!otpChallenge && <>
             <div className="field">
               <label>Email</label>
               <input
@@ -249,7 +268,9 @@ export default function LoginPage() {
                 required
               />
             </div>
+            </>}
 
+            {!otpChallenge ? <>
             <div className="field">
               <div className="field-row">
                 <label>Password</label>
@@ -266,9 +287,27 @@ export default function LoginPage() {
                 required
               />
             </div>
+            </> : <div className="field">
+              <label>Verification code</label>
+              <input
+                className="login-input"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                value={otp}
+                onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="6-digit code"
+                required
+                autoFocus
+              />
+              <p style={{ fontSize: '0.78rem', color: '#365a79', marginTop: 8 }}>
+                Enter the code sent to your institutional email. It expires in 5 minutes.
+              </p>
+            </div>}
 
             <button className="login-btn" disabled={loading}>
-              {loading ? 'Authenticating…' : 'Sign In →'}
+              {loading ? 'Authenticating…' : otpChallenge ? 'Verify & Sign In →' : 'Sign In →'}
             </button>
           </form>
 
